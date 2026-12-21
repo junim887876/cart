@@ -47,7 +47,7 @@
       padding: max(16px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
       max-width: 460px;
       margin: 0 auto;
-      gap: 20px;
+      gap: 18px;
     }
 
     .topbar { display: flex; align-items: center; gap: 10px; }
@@ -100,8 +100,10 @@
     .stage-wrap {
       flex: 1;
       display: flex;
+      flex-direction: column;
       align-items: center;
       justify-content: center;
+      gap: 18px;
     }
 
     .card-shadow {
@@ -149,6 +151,12 @@
       transform: scale(1.01);
     }
 
+    .face.contain img {
+      object-fit: contain;
+      padding: 10px;
+      background: #ffffff;
+    }
+
     .empty {
       width: 100%;
       height: 100%;
@@ -158,6 +166,36 @@
       align-items: center;
       justify-content: center;
       font-size: 14px;
+    }
+
+    .doc-pills {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      padding: 4px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+    }
+
+    .doc-pills button {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 8px 4px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 0.2s ease, color 0.2s ease;
+    }
+
+    .doc-pills button.active {
+      background: var(--surface-strong);
+      color: #090a12;
     }
 
     .gate {
@@ -213,6 +251,8 @@
     .sheet {
       width: 100%;
       max-width: 440px;
+      max-height: 86dvh;
+      overflow-y: auto;
       background: #17152b;
       border: 1px solid var(--border);
       border-radius: 24px;
@@ -304,6 +344,13 @@
           </div>
         </div>
       </div>
+
+      <nav class="doc-pills" aria-label="Documentos">
+        <button id="doc-plano" class="active" onclick="selectDoc('plano')">Plano</button>
+        <button id="doc-documento" onclick="selectDoc('documento')">Documento</button>
+        <button id="doc-cns" onclick="selectDoc('cns')">CNS</button>
+        <button id="doc-qr" onclick="selectDoc('qr')">QR</button>
+      </nav>
     </main>
   </div>
 
@@ -322,12 +369,28 @@
 
       <div id="updateBox" class="update-box">
         <label class="file-label">
-          Frente
-          <input type="file" accept="image/*" onchange="onPickImage('front', this)" />
+          Plano — Frente
+          <input type="file" accept="image/*" onchange="onPickImage('plano', 'front', this)" />
         </label>
         <label class="file-label">
-          Verso
-          <input type="file" accept="image/*" onchange="onPickImage('back', this)" />
+          Plano — Verso
+          <input type="file" accept="image/*" onchange="onPickImage('plano', 'back', this)" />
+        </label>
+        <label class="file-label">
+          Documento pessoal — Frente
+          <input type="file" accept="image/*" onchange="onPickImage('documento', 'front', this)" />
+        </label>
+        <label class="file-label">
+          Documento pessoal — Verso
+          <input type="file" accept="image/*" onchange="onPickImage('documento', 'back', this)" />
+        </label>
+        <label class="file-label">
+          CNS (Cartão do SUS)
+          <input type="file" accept="image/*" onchange="onPickImage('cns', 'front', this)" />
+        </label>
+        <label class="file-label">
+          QR / Token do plano
+          <input type="file" accept="image/*" onchange="onPickImage('qr', 'front', this)" />
         </label>
       </div>
 
@@ -344,6 +407,22 @@
     const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
     const DRIVE_FOLDER_NAME = "Carteira Saude";
 
+    const DOC_CONFIG = {
+      plano:     { label: "Plano",     sides: ["front", "back"], contain: false },
+      documento: { label: "Documento", sides: ["front", "back"], contain: false },
+      cns:       { label: "CNS",       sides: ["front"],         contain: false },
+      qr:        { label: "QR",        sides: ["front"],         contain: true  }
+    };
+
+    const ALL_SLOTS = [
+      { doc: "plano",     side: "front" },
+      { doc: "plano",     side: "back"  },
+      { doc: "documento", side: "front" },
+      { doc: "documento", side: "back"  },
+      { doc: "cns",       side: "front" },
+      { doc: "qr",        side: "front" }
+    ];
+
     const sessions = {
       junior: { token: null, email: null, expiresAt: 0, client: null },
       bruna:  { token: null, email: null, expiresAt: 0, client: null }
@@ -355,12 +434,22 @@
       ? paramOwner
       : (localStorage.getItem("wallet_owner") === "bruna" ? "bruna" : "junior");
 
+    let currentDoc = "plano";
     let flipped = false;
-    let activeObjectUrls = { front: null, back: null };
+    let activeObjectUrls = {};
     let wakeLockSentinel = null;
 
     const DB_NAME = "WalletHealthDB";
     const STORE_NAME = "cards";
+
+    function slotKey(owner, doc, side) {
+      return `${owner}_${doc}_${side}`;
+    }
+
+    function driveFileName(owner, doc, side) {
+      if (doc === "plano") return `cartao_${owner}_${side}.jpg`;
+      return `${doc}_${owner}_${side}.jpg`;
+    }
 
     function openDB() {
       return new Promise((resolve, reject) => {
@@ -414,12 +503,10 @@
     function setSheetStatus(txt) { document.getElementById("sheetStatus").textContent = txt; }
 
     function revokeObjectUrls() {
-      for (const side of ["front", "back"]) {
-        if (activeObjectUrls[side]) {
-          URL.revokeObjectURL(activeObjectUrls[side]);
-          activeObjectUrls[side] = null;
-        }
+      for (const k of Object.keys(activeObjectUrls)) {
+        if (activeObjectUrls[k]) URL.revokeObjectURL(activeObjectUrls[k]);
       }
+      activeObjectUrls = {};
     }
 
     function syncAuthUI() {
@@ -435,7 +522,41 @@
     async function enterOfflineOnly() {
       document.getElementById("loginGate").classList.remove("open");
       setMeta(currentOwner, { sourceMode: "local" });
-      await renderFromLocalStorage();
+      await renderCurrentDoc();
+    }
+
+    function selectDoc(doc) {
+      if (!DOC_CONFIG[doc]) return;
+      currentDoc = doc;
+      flipped = false;
+      document.getElementById("card3d").classList.remove("flipped");
+
+      for (const key of Object.keys(DOC_CONFIG)) {
+        document.getElementById(`doc-${key}`).classList.toggle("active", key === currentDoc);
+      }
+      renderActiveUrlsToCard();
+    }
+
+    function renderActiveUrlsToCard() {
+      const cfg = DOC_CONFIG[currentDoc];
+      const frontEl = document.getElementById("frontFace");
+      const backEl = document.getElementById("backFace");
+
+      frontEl.classList.toggle("contain", cfg.contain);
+      backEl.classList.toggle("contain", cfg.contain);
+
+      const frontUrl = activeObjectUrls[`${currentDoc}_front`] || null;
+      const backUrl = activeObjectUrls[`${currentDoc}_back`] || null;
+
+      frontEl.innerHTML = frontUrl
+        ? `<img src="${frontUrl}" alt="${cfg.label} frente" />`
+        : `<div class="empty">${cfg.sides.length === 1 ? cfg.label : `${cfg.label} · Frente`}</div>`;
+
+      backEl.innerHTML = cfg.sides.length > 1
+        ? (backUrl
+            ? `<img src="${backUrl}" alt="${cfg.label} verso" />`
+            : `<div class="empty">${cfg.label} · Verso</div>`)
+        : `<div class="empty">${cfg.label}</div>`;
     }
 
     async function selectOwner(owner) {
@@ -456,37 +577,35 @@
 
       flipped = false;
       document.getElementById("card3d").classList.remove("flipped");
-
       syncAuthUI();
 
       if (isOnlineWithDrive(currentOwner)) {
         await fetchDriveOnlyAndRender(currentOwner);
       } else {
-        await renderFromLocalStorage();
+        await renderCurrentDoc();
       }
     }
 
-    async function renderFromLocalStorage() {
+    async function renderCurrentDoc() {
       revokeObjectUrls();
-      const frontBlob = await loadLocalBlob(`${currentOwner}_front`);
-      const backBlob = await loadLocalBlob(`${currentOwner}_back`);
-      const hasAny = Boolean(frontBlob || backBlob);
+      let hasAny = false;
+      for (const s of ALL_SLOTS) {
+        let blob = await loadLocalBlob(slotKey(currentOwner, s.doc, s.side));
+        // Compatibilidade com fotos salvas antes da separação por tipo
+        if (!blob && s.doc === "plano") {
+          blob = await loadLocalBlob(`${currentOwner}_${s.side}`);
+        }
+        if (blob) {
+          activeObjectUrls[`${s.doc}_${s.side}`] = URL.createObjectURL(blob);
+          hasAny = true;
+        }
+      }
       document.getElementById("offlineEnterBtn").style.display = hasAny ? "block" : "none";
-
-      const frontUrl = frontBlob ? URL.createObjectURL(frontBlob) : null;
-      const backUrl = backBlob ? URL.createObjectURL(backBlob) : null;
-      activeObjectUrls = { front: frontUrl, back: backUrl };
-
-      document.getElementById("frontFace").innerHTML = frontUrl
-        ? `<img src="${frontUrl}" alt="Frente ${labelOwner(currentOwner)}" />`
-        : `<div class="empty">Frente</div>`;
-
-      document.getElementById("backFace").innerHTML = backUrl
-        ? `<img src="${backUrl}" alt="Verso ${labelOwner(currentOwner)}" />`
-        : `<div class="empty">Verso</div>`;
+      renderActiveUrlsToCard();
     }
 
     function flipCard() {
+      if (DOC_CONFIG[currentDoc].sides.length < 2) return;
       flipped = !flipped;
       document.getElementById("card3d").classList.toggle("flipped", flipped);
       if (navigator.vibrate) navigator.vibrate(10);
@@ -551,14 +670,14 @@
     async function persistCurrentDriveToLocal(owner) {
       const token = sessions[owner].token;
       if (!token) return;
-      for (const side of ["front", "back"]) {
-        const fileId = await findDriveFile(owner, side, token);
+      for (const s of ALL_SLOTS) {
+        const fileId = await findDriveFile(owner, s.doc, s.side, token);
         if (!fileId) continue;
         const blob = await downloadDriveBlob(fileId, token);
         if (blob) {
-          await saveLocalBlob(`${owner}_${side}`, blob);
+          await saveLocalBlob(slotKey(owner, s.doc, s.side), blob);
           setMeta(owner, {
-            [side === "front" ? "frontFileId" : "backFileId"]: fileId,
+            [`fileId_${s.doc}_${s.side}`]: fileId,
             savedLocalOnLogoutAt: new Date().toISOString(),
             sourceMode: "local"
           });
@@ -582,7 +701,7 @@
       s.email = null;
       s.expiresAt = 0;
       syncAuthUI();
-      await renderFromLocalStorage();
+      await renderCurrentDoc();
       setSheetStatus("");
       document.getElementById("loginGate").classList.add("open");
     }
@@ -621,8 +740,8 @@
       return created.id;
     }
 
-    async function findDriveFile(owner, side, token) {
-      const name = `cartao_${owner}_${side}.jpg`;
+    async function findDriveFile(owner, doc, side, token) {
+      const name = driveFileName(owner, doc, side);
       const meta = getMeta(owner);
       if (meta.folderId) {
         const qFolder = encodeURIComponent(`'${meta.folderId}' in parents and name = '${name}' and trashed = false`);
@@ -655,60 +774,54 @@
 
     async function fetchDriveOnlyAndRender(owner) {
       if (!isOnlineWithDrive(owner)) {
-        await renderFromLocalStorage();
+        await renderCurrentDoc();
         return;
       }
 
       const token = sessions[owner].token;
-      const nextUrls = { front: null, back: null };
-      const nextIds = {};
+      const nextUrls = {};
+      const nextMeta = {};
 
       try {
-        for (const side of ["front", "back"]) {
-          const fileId = await findDriveFile(owner, side, token);
+        for (const s of ALL_SLOTS) {
+          const fileId = await findDriveFile(owner, s.doc, s.side, token);
           if (!fileId) continue;
           const blob = await downloadDriveBlob(fileId, token);
           if (!blob) continue;
-          nextUrls[side] = URL.createObjectURL(blob);
-          nextIds[side === "front" ? "frontFileId" : "backFileId"] = fileId;
+          nextUrls[`${s.doc}_${s.side}`] = URL.createObjectURL(blob);
+          nextMeta[`fileId_${s.doc}_${s.side}`] = fileId;
         }
 
         revokeObjectUrls();
         activeObjectUrls = nextUrls;
 
         setMeta(owner, {
-          ...nextIds,
+          ...nextMeta,
           lastDriveSyncAt: new Date().toISOString(),
           sourceMode: "drive"
         });
 
-        document.getElementById("frontFace").innerHTML = nextUrls.front
-          ? `<img src="${nextUrls.front}" alt="Frente ${labelOwner(owner)}" />`
-          : `<div class="empty">Frente</div>`;
-
-        document.getElementById("backFace").innerHTML = nextUrls.back
-          ? `<img src="${nextUrls.back}" alt="Verso ${labelOwner(owner)}" />`
-          : `<div class="empty">Verso</div>`;
+        renderActiveUrlsToCard();
       } catch (err) {
         setSheetStatus(err.message || "Erro Drive");
       }
     }
 
-    async function upsertDrive(file, side, owner, token) {
+    async function upsertDrive(file, doc, side, owner, token) {
       const meta = getMeta(owner);
-      const field = side === "front" ? "frontFileId" : "backFileId";
-      const fileName = `cartao_${owner}_${side}.jpg`;
+      const field = `fileId_${doc}_${side}`;
+      const name = driveFileName(owner, doc, side);
       const mime = file.type || "image/jpeg";
       const folderId = await getOrCreateFolder(owner, token);
 
       async function send(fileId) {
         const metadata = fileId
-          ? { name: fileName, mimeType: mime }
-          : { name: fileName, mimeType: mime, parents: [folderId] };
+          ? { name, mimeType: mime }
+          : { name, mimeType: mime, parents: [folderId] };
 
         const form = new FormData();
         form.append("metadata", new Blob([JSON.stringify(metadata)], { type: "application/json" }));
-        form.append("file", file, fileName);
+        form.append("file", file, name);
 
         const url = fileId
           ? `https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=multipart&fields=id`
@@ -736,33 +849,33 @@
       setMeta(owner, { [field]: json.id, updatedAt: new Date().toISOString() });
     }
 
-    async function onPickImage(side, input) {
+    async function onPickImage(doc, side, input) {
       const file = input.files?.[0];
       if (!file) return;
       const owner = currentOwner;
 
       try {
-        await saveLocalBlob(`${owner}_${side}`, file);
+        await saveLocalBlob(slotKey(owner, doc, side), file);
         setMeta(owner, {
-          [`${side}SavedAt`]: new Date().toISOString(),
+          [`${doc}_${side}_savedAt`]: new Date().toISOString(),
           sourceMode: isOnlineWithDrive(owner) ? "drive" : "local"
         });
 
         if (!isOnlineWithDrive(owner)) {
-          await renderFromLocalStorage();
+          await renderCurrentDoc();
           setSheetStatus("Salvo local");
           return;
         }
 
         setSheetStatus("Enviando…");
-        await upsertDrive(file, side, owner, sessions[owner].token);
+        await upsertDrive(file, doc, side, owner, sessions[owner].token);
         await fetchDriveOnlyAndRender(owner);
         setSheetStatus("Salvo");
       } catch (err) {
         if (err.status === 401) {
           sessions[owner].token = null;
           syncAuthUI();
-          await renderFromLocalStorage();
+          await renderCurrentDoc();
           setSheetStatus("Sessão expirada");
           return;
         }
@@ -772,7 +885,7 @@
       }
     }
 
-    window.addEventListener("offline", () => renderFromLocalStorage());
+    window.addEventListener("offline", () => renderCurrentDoc());
     window.addEventListener("online", () => {
       if (hasToken(currentOwner)) fetchDriveOnlyAndRender(currentOwner);
     });
