@@ -51,7 +51,6 @@
       gap: 16px;
     }
 
-    /* Topo estilo Wallet */
     .topbar {
       display: flex;
       align-items: center;
@@ -106,7 +105,6 @@
 
     .icon-btn:active { transform: scale(0.94); }
 
-    /* Palco do cartão com sombra externa limpa */
     .stage-wrap {
       flex: 1;
       display: flex;
@@ -160,7 +158,7 @@
       object-fit: cover;
       object-position: center;
       filter: brightness(var(--brightness)) contrast(var(--contrast)) saturate(1.06);
-      transform: scale(1.01); /* elimina micro-borda do arredondamento */
+      transform: scale(1.01);
     }
 
     .face::after {
@@ -200,6 +198,15 @@
       font-size: 12px;
       color: var(--muted);
       padding: 0 4px;
+      gap: 8px;
+    }
+
+    #syncInfo {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 72%;
+      text-align: right;
     }
 
     .pill-action {
@@ -213,7 +220,6 @@
       cursor: pointer;
     }
 
-    /* Visualização em tela cheia (leitura fácil / rotação) */
     .zoom-overlay {
       position: fixed;
       inset: 0;
@@ -256,7 +262,6 @@
       backdrop-filter: blur(12px);
     }
 
-    /* Sheet de ajustes (só abre no ⚙️) */
     .backdrop {
       position: fixed;
       inset: 0;
@@ -388,7 +393,6 @@
     </div>
   </div>
 
-  <!-- Zoom / Tela cheia -->
   <div class="zoom-overlay" id="zoomOverlay" onclick="closeZoom()">
     <button class="zoom-close" onclick="closeZoom()">Fechar</button>
     <div class="zoom-box" onclick="event.stopPropagation()">
@@ -396,7 +400,6 @@
     </div>
   </div>
 
-  <!-- Sheet de gerenciamento -->
   <div class="backdrop" id="sheetBackdrop" onclick="if(event.target.id==='sheetBackdrop')closeSheet()">
     <div class="sheet">
       <h3 id="sheetTitle">Cartão Junior</h3>
@@ -600,7 +603,7 @@
           client_id: GOOGLE_CLIENT_IDS[owner],
           scope: DRIVE_SCOPE,
           callback: async (resp) => {
-            if (resp.error) return setSyncInfo("Erro no login Drive");
+            if (resp.error) return setSyncInfo(`Erro Drive: ${resp.error}`);
             s.token = resp.access_token;
             s.expiresAt = Date.now() + (Number(resp.expires_in || 3600) * 1000);
             s.email = await fetchEmail(s.token);
@@ -638,29 +641,43 @@
       const meta = getMeta(owner);
       const field = side === "front" ? "frontFileId" : "backFileId";
       const fileName = `cartao_${owner}_${side}.jpg`;
-      const existingId = meta[field];
+      const mime = file.type || "image/jpeg";
 
-      const form = new FormData();
-      form.append("metadata", new Blob([JSON.stringify({ name: fileName, mimeType: file.type || "image/jpeg" })], { type: "application/json" }));
-      form.append("file", file);
+      async function send(fileId) {
+        const form = new FormData();
+        form.append(
+          "metadata",
+          new Blob([JSON.stringify({ name: fileName, mimeType: mime })], {
+            type: "application/json"
+          })
+        );
+        form.append("file", file);
 
-      const url = existingId
-        ? `https://www.googleapis.com/upload/drive/v3/files/${existingId}?uploadType=multipart&fields=id`
-        : "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id";
+        const url = fileId
+          ? `https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=multipart&fields=id`
+          : "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id";
 
-      const res = await fetch(url, {
-        method: existingId ? "PATCH" : "POST",
-        headers: { Authorization: `Bearer ${token}` },
-        body: form
-      });
-
-      if (res.status === 404 && existingId) {
-        setMeta(owner, { [field]: null });
-        return upsertDrive(file, side, owner, token);
+        return fetch(url, {
+          method: fileId ? "PATCH" : "POST",
+          headers: { Authorization: `Bearer ${token}` },
+          body: form
+        });
       }
-      if (!res.ok) throw new Error("Upload falhou");
+
+      let res = await send(meta[field]);
+      if (!res.ok && meta[field]) {
+        setMeta(owner, { [field]: null });
+        res = await send(null);
+      }
+
+      if (!res.ok) {
+        const errText = await res.text().catch(() => "");
+        throw new Error(`Drive ${res.status}: ${errText.slice(0, 120)}`);
+      }
+
       const json = await res.json();
       setMeta(owner, { [field]: json.id, updatedAt: new Date().toISOString() });
+      return json.id;
     }
 
     async function findDriveId(owner, side, token) {
@@ -713,20 +730,22 @@
       const owner = currentOwner;
 
       try {
-        setSyncInfo("Salvando…");
+        setSyncInfo("Salvando local…");
         const dataUrl = await readDataURL(file);
         await saveLocal(`${owner}_${side}`, dataUrl);
         await renderCards();
 
-        if (hasToken(owner)) {
-          setSyncInfo("Enviando ao Drive…");
-          await upsertDrive(file, side, owner, sessions[owner].token);
-          setSyncInfo("Salvo local + Drive");
-        } else {
-          setSyncInfo("Salvo offline");
+        if (!hasToken(owner)) {
+          setSyncInfo("Salvo só local: entre no Drive em ⚙️");
+          return;
         }
-      } catch {
-        setSyncInfo("Erro ao salvar");
+
+        setSyncInfo("Enviando ao Drive…");
+        await upsertDrive(file, side, owner, sessions[owner].token);
+        setSyncInfo("Salvo local + Drive ✓");
+      } catch (err) {
+        console.error(err);
+        setSyncInfo(err.message || "Falha no Drive");
       } finally {
         input.value = "";
       }
