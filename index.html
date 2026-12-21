@@ -5,22 +5,22 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="Cartão Saúde" />
-  <meta name="theme-color" content="#0a081d" />
-  <title>Cart</title>
+  <meta name="apple-mobile-web-app-title" content="Carteira Saúde" />
+  <meta name="theme-color" content="#f2f2f7" />
+  <title>Carteira Saúde</title>
 
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 
   <style>
     :root {
-      --bg: #0a081d;
-      --glass: rgba(255, 255, 255, 0.08);
-      --glass-border: rgba(255, 255, 255, 0.16);
-      --text: #f5f5f7;
-      --muted: rgba(245, 245, 247, 0.62);
-      --accent: #0a84ff;
-      --brightness: 1;
-      --contrast: 1;
+      --bg: #eef0f4;
+      --surface: rgba(255, 255, 255, 0.86);
+      --border: rgba(15, 23, 42, 0.10);
+      --text: #0b0d12;
+      --muted: #525866;
+      --accent: #007aff;
+      --card-brightness: 1.22;
+      --card-contrast: 1.14;
     }
 
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
@@ -30,46 +30,29 @@
       min-height: 100dvh;
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
       background:
-        radial-gradient(circle at 20% 10%, rgba(10, 132, 255, 0.22), transparent 40%),
-        radial-gradient(circle at 80% 90%, rgba(94, 92, 230, 0.20), transparent 45%),
-        var(--bg);
+        radial-gradient(circle at 50% 0%, #ffffff 0%, #eef0f4 62%, #e3e7ee 100%);
       color: var(--text);
       display: flex;
       flex-direction: column;
       align-items: center;
-      padding: max(20px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
-      transition: background 0.35s ease;
-    }
-
-    body.boost-mode {
-      background: #ffffff;
-      color: #111;
-    }
-    body.boost-mode .btn {
-      background: rgba(0, 0, 0, 0.06);
-      border-color: rgba(0, 0, 0, 0.12);
-      color: #111;
+      padding: max(18px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
     }
 
     .top-bar {
       width: 100%;
-      max-width: 440px;
+      max-width: 430px;
       display: flex;
-      justify-content: space-between;
       align-items: center;
-      margin-bottom: 18px;
       gap: 10px;
     }
 
     .segmented {
-      display: flex;
-      background: var(--glass);
-      border: 1px solid var(--glass-border);
-      backdrop-filter: blur(20px);
-      -webkit-backdrop-filter: blur(20px);
-      border-radius: 999px;
-      padding: 4px;
       flex: 1;
+      display: flex;
+      background: rgba(15, 23, 42, 0.06);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 3px;
     }
 
     .segmented button {
@@ -82,35 +65,38 @@
       padding: 9px 12px;
       border-radius: 999px;
       cursor: pointer;
-      transition: all 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+      transition: all 0.22s ease;
     }
 
     .segmented button.active {
-      background: rgba(255, 255, 255, 0.94);
-      color: #0a081d;
-      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+      background: #ffffff;
+      color: var(--text);
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
     }
 
-    .icon-btn {
+    .gear-btn {
       width: 42px;
       height: 42px;
-      border-radius: 50%;
-      border: 1px solid var(--glass-border);
-      background: var(--glass);
-      backdrop-filter: blur(20px);
-      -webkit-backdrop-filter: blur(20px);
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
       color: var(--text);
       font-size: 18px;
       display: grid;
       place-items: center;
       cursor: pointer;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
     }
 
-    .stage {
+    .wallet-stage {
       width: 100%;
-      max-width: 440px;
-      perspective: 1400px;
-      margin: auto 0;
+      max-width: 430px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      perspective: 1600px;
+      padding: 18px 0;
     }
 
     .card-scene {
@@ -118,7 +104,7 @@
       aspect-ratio: 1.586 / 1;
       position: relative;
       transform-style: preserve-3d;
-      transition: transform 0.78s cubic-bezier(0.19, 1, 0.22, 1);
+      transition: transform 0.72s cubic-bezier(0.22, 1, 0.36, 1);
       cursor: pointer;
     }
 
@@ -129,15 +115,15 @@
     .card-face {
       position: absolute;
       inset: 0;
-      border-radius: 20px;
+      border-radius: 22px;
       overflow: hidden;
       backface-visibility: hidden;
       -webkit-backface-visibility: hidden;
-      background: linear-gradient(135deg, rgba(255,255,255,0.14), rgba(255,255,255,0.04));
-      border: 1px solid rgba(255,255,255,0.22);
+      background: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.9);
       box-shadow:
-        0 24px 50px rgba(0, 0, 0, 0.52),
-        inset 0 1px 0 rgba(255, 255, 255, 0.3);
+        0 26px 55px rgba(15, 23, 42, 0.18),
+        0 4px 14px rgba(15, 23, 42, 0.08);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -150,165 +136,197 @@
     .card-face img {
       width: 100%;
       height: 100%;
-      object-fit: cover;
-      image-rendering: -webkit-optimize-contrast;
-      filter: brightness(var(--brightness)) contrast(var(--contrast));
-      transition: filter 0.2s ease;
+      object-fit: contain;
+      background: #ffffff;
+      filter: brightness(var(--card-brightness)) contrast(var(--card-contrast)) saturate(1.05);
     }
 
-    .card-face::after {
-      content: "";
+    .sheen {
       position: absolute;
       inset: 0;
-      background: linear-gradient(115deg, rgba(255,255,255,0.22) 0%, transparent 32%, transparent 70%, rgba(255,255,255,0.08) 100%);
       pointer-events: none;
+      background: linear-gradient(120deg, rgba(255,255,255,0.34) 0%, rgba(255,255,255,0.0) 38%, rgba(255,255,255,0.12) 100%);
     }
 
-    .placeholder {
+    .empty-card {
       text-align: center;
       padding: 20px;
       color: var(--muted);
       font-size: 14px;
-      line-height: 1.5;
+      line-height: 1.45;
     }
 
-    .hint {
-      text-align: center;
+    .footer-meta {
+      width: 100%;
+      max-width: 430px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
       font-size: 12px;
       color: var(--muted);
-      margin-top: 14px;
-    }
-
-    .controls {
-      width: 100%;
-      max-width: 440px;
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-      margin-top: 20px;
-    }
-
-    .btn {
-      border: 1px solid var(--glass-border);
-      background: var(--glass);
-      backdrop-filter: blur(20px);
-      -webkit-backdrop-filter: blur(20px);
-      color: var(--text);
-      padding: 13px 14px;
-      border-radius: 14px;
-      font-size: 14px;
-      font-weight: 600;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
       gap: 8px;
     }
 
-    .btn.primary {
-      background: var(--accent);
-      border-color: transparent;
-      color: #fff;
-    }
-
-    .btn.full { grid-column: span 2; }
-
-    .status {
-      width: 100%;
-      max-width: 440px;
-      text-align: center;
-      font-size: 12px;
-      color: var(--muted);
-      margin-top: 10px;
-      min-height: 16px;
-    }
-
-    .modal-backdrop {
+    /* Sheet de gerenciamento (só abre no ⚙️) */
+    .backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(5, 4, 15, 0.72);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
+      background: rgba(15, 23, 42, 0.45);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
       display: none;
       align-items: flex-end;
       justify-content: center;
       z-index: 50;
-      padding: 16px;
+      padding: 14px;
     }
-    .modal-backdrop.open { display: flex; }
+    .backdrop.open { display: flex; }
 
     .sheet {
       width: 100%;
-      max-width: 440px;
-      background: #14122b;
-      border: 1px solid rgba(255,255,255,0.16);
+      max-width: 430px;
+      background: #ffffff;
+      color: var(--text);
       border-radius: 24px;
       padding: 20px;
       display: flex;
       flex-direction: column;
       gap: 12px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.25);
     }
-    .sheet h3 { margin: 0 0 4px; font-size: 18px; }
-    .sheet input[type="file"] {
+
+    .sheet h3 {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 700;
+    }
+
+    .btn {
       width: 100%;
-      padding: 12px;
-      border-radius: 12px;
-      border: 1px solid rgba(255,255,255,0.16);
-      background: rgba(255,255,255,0.06);
-      color: #fff;
+      border: 1px solid var(--border);
+      background: #f4f6f9;
+      color: var(--text);
+      border-radius: 14px;
+      padding: 13px 14px;
       font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
     }
-    .label-small { font-size: 12px; color: var(--muted); margin-bottom: -6px; }
+
+    .btn.primary {
+      background: var(--accent);
+      border-color: transparent;
+      color: #ffffff;
+    }
+
+    .connected-box {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 14px;
+      border-radius: 14px;
+      background: #eef7f0;
+      border: 1px solid #bfe3c8;
+      font-size: 13px;
+      color: #14532d;
+      font-weight: 600;
+    }
+    .connected-box.active { display: flex; }
+
+    .link-btn {
+      border: none;
+      background: transparent;
+      color: #14532d;
+      text-decoration: underline;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .update-panel {
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+      padding-top: 4px;
+    }
+    .update-panel.open { display: flex; }
+
+    .file-row {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    input[type="file"] {
+      width: 100%;
+      padding: 10px;
+      border-radius: 12px;
+      border: 1px dashed rgba(15, 23, 42, 0.25);
+      background: #fafbfd;
+      font-size: 13px;
+    }
   </style>
 </head>
 <body>
 
-  <div class="top-bar">
+  <header class="top-bar">
     <div class="segmented" role="tablist">
       <button id="tab-junior" class="active" onclick="selectOwner('junior')">Junior</button>
       <button id="tab-bruna" onclick="selectOwner('bruna')">Bruna</button>
     </div>
-    <button class="icon-btn" title="Brilho máximo / Fundo claro" onclick="toggleBoost()">☀️</button>
-    <button class="icon-btn" title="Configurações e Upload" onclick="openModal()">⚙️</button>
-  </div>
+    <button class="gear-btn" aria-label="Gerenciar cartão" onclick="openSheet()">⚙️</button>
+  </header>
 
-  <main class="stage">
+  <main class="wallet-stage">
     <div class="card-scene" id="cardScene" onclick="flipCard()">
-      <div class="card-face front" id="cardFront">
-        <div class="placeholder">Toque em ⚙️ para adicionar a<br><strong>Frente</strong> do cartão.</div>
+      <div class="card-face front">
+        <div id="frontSlot" class="empty-card">Carregando frente…</div>
+        <div class="sheen"></div>
       </div>
-      <div class="card-face back" id="cardBack">
-        <div class="placeholder">Toque em ⚙️ para adicionar o<br><strong>Verso</strong> do cartão.</div>
+      <div class="card-face back">
+        <div id="backSlot" class="empty-card">Carregando verso…</div>
+        <div class="sheen"></div>
       </div>
     </div>
-    <div class="hint" id="cardHint">Toque no cartão para girar suavemente</div>
   </main>
 
-  <section class="controls">
-    <button class="btn" onclick="flipCard()">↻ Virar Cartão</button>
-    <button class="btn" onclick="toggleBoost()" id="boostBtn">☀️ Modo Leitura</button>
-    <button class="btn full" onclick="openModal()">☁️ Adicionar / Sincronizar Fotos</button>
-  </section>
+  <footer class="footer-meta">
+    <span id="sideLabel">Frente · Toque para girar</span>
+    <span id="syncState">Offline pronto</span>
+  </footer>
 
-  <div class="status" id="statusText">Pronto para uso offline</div>
-
-  <div class="modal-backdrop" id="modal">
+  <div class="backdrop" id="sheetBackdrop" onclick="handleBackdropClick(event)">
     <div class="sheet">
-      <h3>Gerenciar Cartão (<span id="modalOwnerLabel">Junior</span>)</h3>
+      <h3 id="sheetTitle">Cartão Junior</h3>
 
-      <div id="uploadSection" style="display:flex; flex-direction:column; gap:10px;">
-        <button class="btn primary" onclick="connectGoogleDrive()">🔐 Entrar com Google Drive (<span id="driveOwnerLabel">Junior</span>)</button>
-        <div class="label-small" id="driveAuthStatus">Drive: desconectado (uso offline liberado)</div>
-        <div class="label-small">1. Foto da Frente (alta qualidade)</div>
-        <input type="file" id="frontFile" accept="image/*" />
-        <div class="label-small">2. Foto do Verso (alta qualidade)</div>
-        <input type="file" id="backFile" accept="image/*" />
-        <button class="btn" onclick="saveAndUploadCard()">💾 Salvar Local + Enviar pro Drive</button>
-        <button class="btn" onclick="syncFromDrive()">⬇️ Buscar Cartões no Drive</button>
-        <button class="btn" onclick="disconnectGoogleDrive()">Desconectar Google Drive</button>
+      <!-- Some assim que o Google Drive conecta -->
+      <button id="driveLoginBtn" class="btn primary" onclick="loginGoogleDrive()">Entrar com Google Drive</button>
+
+      <!-- Aparece no lugar do botão de login quando conectado -->
+      <div id="driveConnectedBox" class="connected-box">
+        <span id="driveConnectedText">Drive conectado</span>
+        <button class="link-btn" onclick="logoutGoogleDrive()">Sair</button>
       </div>
 
-      <button class="btn" onclick="closeModal()">Fechar</button>
+      <!-- Único botão visível para atualizar; só abre os inputs ao clicar -->
+      <button id="openUpdateBtn" class="btn" onclick="toggleUpdatePanel()">Atualizar fotos (frente e verso)</button>
+
+      <div id="updatePanel" class="update-panel">
+        <label class="file-row">
+          Substituir frente (salva e envia automático)
+          <input id="frontInput" type="file" accept="image/*" onchange="handleAutoSave('front', this)" />
+        </label>
+        <label class="file-row">
+          Substituir verso (salva e envia automático)
+          <input id="backInput" type="file" accept="image/*" onchange="handleAutoSave('back', this)" />
+        </label>
+      </div>
+
+      <button class="btn" onclick="closeSheet()">Fechar</button>
     </div>
   </div>
 
@@ -319,301 +337,331 @@
     };
     const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
 
-    const driveTokens = { junior: null, bruna: null };
-    const tokenClients = { junior: null, bruna: null };
+    const sessions = {
+      junior: { token: null, email: null, expiresAt: 0, client: null },
+      bruna:  { token: null, email: null, expiresAt: 0, client: null }
+    };
 
     const params = new URLSearchParams(window.location.search);
-    const queryOwner = (params.get("c") || "").toLowerCase();
-    const initialOwner = (queryOwner === "junior" || queryOwner === "bruna")
-      ? queryOwner
-      : (localStorage.getItem("selected_owner") === "bruna" ? "bruna" : "junior");
+    const paramOwner = (params.get("c") || "").toLowerCase();
+    let currentOwner = (paramOwner === "junior" || paramOwner === "bruna")
+      ? paramOwner
+      : (localStorage.getItem("wallet_owner") === "bruna" ? "bruna" : "junior");
 
-    let currentOwner = initialOwner;
-    let boostActive = false;
+    let isFlipped = false;
+    let wakeLockSentinel = null;
 
-    const DB_NAME = "HealthCardsDB";
-    const STORE = "images";
+    // IndexedDB para imagens sem limite de 5MB
+    const DB_NAME = "WalletHealthDB";
+    const STORE_NAME = "cards";
 
     function openDB() {
       return new Promise((resolve, reject) => {
         const req = indexedDB.open(DB_NAME, 1);
-        req.onupgradeneeded = () => req.result.createObjectStore(STORE);
+        req.onupgradeneeded = () => req.result.createObjectStore(STORE_NAME);
         req.onsuccess = () => resolve(req.result);
         req.onerror = () => reject(req.error);
       });
     }
 
-    async function idbSet(key, val) {
+    async function saveImageLocal(key, dataUrl) {
       const db = await openDB();
       return new Promise((resolve, reject) => {
-        const tx = db.transaction(STORE, "readwrite");
-        tx.objectStore(STORE).put(val, key);
+        const tx = db.transaction(STORE_NAME, "readwrite");
+        tx.objectStore(STORE_NAME).put(dataUrl, key);
         tx.oncomplete = resolve;
         tx.onerror = () => reject(tx.error);
       });
     }
 
-    async function idbGet(key) {
+    async function loadImageLocal(key) {
       const db = await openDB();
       return new Promise((resolve, reject) => {
-        const tx = db.transaction(STORE, "readonly");
-        const req = tx.objectStore(STORE).get(key);
+        const tx = db.transaction(STORE_NAME, "readonly");
+        const req = tx.objectStore(STORE_NAME).get(key);
         req.onsuccess = () => resolve(req.result || null);
         req.onerror = () => reject(req.error);
       });
     }
 
     function getMeta(owner) {
-      try {
-        return JSON.parse(localStorage.getItem(`card_meta_${owner}`) || "{}");
-      } catch {
-        return {};
-      }
+      try { return JSON.parse(localStorage.getItem(`wallet_meta_${owner}`) || "{}"); }
+      catch { return {}; }
     }
 
     function setMeta(owner, patch) {
-      const current = getMeta(owner);
-      localStorage.setItem(`card_meta_${owner}`, JSON.stringify({ ...current, ...patch }));
+      localStorage.setItem(`wallet_meta_${owner}`, JSON.stringify({ ...getMeta(owner), ...patch }));
     }
 
-    function setStatus(msg) {
-      document.getElementById("statusText").textContent = msg;
-    }
-
-    function ownerLabel(owner) {
+    function labelOwner(owner) {
       return owner === "bruna" ? "Bruna" : "Junior";
     }
 
-    function updateDriveAuthUI() {
-      const connected = !!driveTokens[currentOwner];
-      document.getElementById("driveAuthStatus").textContent = connected
-        ? `Drive (${ownerLabel(currentOwner)}): conectado`
-        : `Drive (${ownerLabel(currentOwner)}): desconectado (uso offline liberado)`;
+    function hasValidToken(owner) {
+      const s = sessions[owner];
+      return Boolean(s.token && Date.now() < s.expiresAt - 15000);
+    }
+
+    function syncAuthUI() {
+      const active = hasValidToken(currentOwner);
+      const loginBtn = document.getElementById("driveLoginBtn");
+      const box = document.getElementById("driveConnectedBox");
+      const text = document.getElementById("driveConnectedText");
+
+      loginBtn.style.display = active ? "none" : "block";
+      box.classList.toggle("active", active);
+      if (active) {
+        text.textContent = sessions[currentOwner].email
+          ? `Drive: ${sessions[currentOwner].email}`
+          : `Drive conectado (${labelOwner(currentOwner)})`;
+      }
+    }
+
+    function setSyncState(msg) {
+      document.getElementById("syncState").textContent = msg;
     }
 
     async function selectOwner(owner) {
       currentOwner = owner === "bruna" ? "bruna" : "junior";
-      localStorage.setItem("selected_owner", currentOwner);
+      localStorage.setItem("wallet_owner", currentOwner);
 
       document.getElementById("tab-junior").classList.toggle("active", currentOwner === "junior");
       document.getElementById("tab-bruna").classList.toggle("active", currentOwner === "bruna");
-      document.getElementById("modalOwnerLabel").textContent = ownerLabel(currentOwner);
-      document.getElementById("driveOwnerLabel").textContent = ownerLabel(currentOwner);
-      document.getElementById("cardScene").classList.remove("is-flipped");
+      document.getElementById("sheetTitle").textContent = `Cartão ${labelOwner(currentOwner)}`;
 
-      updateDriveAuthUI();
-      await renderCardFromLocal(currentOwner);
+      isFlipped = false;
+      document.getElementById("cardScene").classList.remove("is-flipped");
+      document.getElementById("sideLabel").textContent = "Frente · Toque para girar";
+
+      // Fecha painel de atualização ao trocar de cartão
+      document.getElementById("updatePanel").classList.remove("open");
+
+      syncAuthUI();
+      await renderCards();
     }
 
-    async function renderCardFromLocal(owner) {
-      const frontData = await idbGet(`${owner}_front`);
-      const backData = await idbGet(`${owner}_back`);
+    async function renderCards() {
+      const front = await loadImageLocal(`${currentOwner}_front`);
+      const back = await loadImageLocal(`${currentOwner}_back`);
 
-      const frontEl = document.getElementById("cardFront");
-      const backEl = document.getElementById("cardBack");
+      document.getElementById("frontSlot").innerHTML = front
+        ? `<img src="${front}" alt="Frente do cartão ${labelOwner(currentOwner)}" />`
+        : `Sem frente salva para ${labelOwner(currentOwner)}.<br>Toque em ⚙️ para adicionar.`;
 
-      frontEl.innerHTML = frontData
-        ? `<img src="${frontData}" alt="Frente ${ownerLabel(owner)}" />`
-        : `<div class="placeholder">Toque em ⚙️ para adicionar a<br><strong>Frente</strong> do cartão (${ownerLabel(owner)}).</div>`;
+      document.getElementById("backSlot").innerHTML = back
+        ? `<img src="${back}" alt="Verso do cartão ${labelOwner(currentOwner)}" />`
+        : `Sem verso salvo para ${labelOwner(currentOwner)}.<br>Toque em ⚙️ para adicionar.`;
 
-      backEl.innerHTML = backData
-        ? `<img src="${backData}" alt="Verso ${ownerLabel(owner)}" />`
-        : `<div class="placeholder">Toque em ⚙️ para adicionar o<br><strong>Verso</strong> do cartão (${ownerLabel(owner)}).</div>`;
-
-      setStatus(frontData || backData
-        ? `Cartão ${ownerLabel(owner)} carregado offline`
-        : `Sem cache local para ${ownerLabel(owner)}`);
+      setSyncState(front || back ? "Offline pronto" : "Sem cache local");
     }
 
     function flipCard() {
-      const scene = document.getElementById("cardScene");
-      scene.classList.toggle("is-flipped");
-      if (navigator.vibrate) navigator.vibrate(12);
+      isFlipped = !isFlipped;
+      document.getElementById("cardScene").classList.toggle("is-flipped", isFlipped);
+      document.getElementById("sideLabel").textContent = isFlipped
+        ? "Verso · Toque para girar"
+        : "Frente · Toque para girar";
+      if (navigator.vibrate) navigator.vibrate(10);
     }
 
-    function toggleBoost() {
-      boostActive = !boostActive;
-      document.body.classList.toggle("boost-mode", boostActive);
-      document.documentElement.style.setProperty("--brightness", boostActive ? "1.18" : "1");
-      document.documentElement.style.setProperty("--contrast", boostActive ? "1.12" : "1");
-      document.getElementById("boostBtn").textContent = boostActive ? "🌙 Modo Normal" : "☀️ Modo Leitura";
+    function openSheet() {
+      syncAuthUI();
+      document.getElementById("sheetBackdrop").classList.add("open");
     }
 
-    function openModal() {
-      updateDriveAuthUI();
-      document.getElementById("modal").classList.add("open");
+    function closeSheet() {
+      document.getElementById("sheetBackdrop").classList.remove("open");
+      document.getElementById("updatePanel").classList.remove("open");
     }
 
-    function closeModal() {
-      document.getElementById("modal").classList.remove("open");
+    function handleBackdropClick(e) {
+      if (e.target.id === "sheetBackdrop") closeSheet();
     }
 
-    function connectGoogleDrive() {
-      if (!window.google || !google.accounts || !google.accounts.oauth2) {
-        return setStatus("Aguarde o script do Google carregar e tente de novo.");
+    function toggleUpdatePanel() {
+      document.getElementById("updatePanel").classList.toggle("open");
+    }
+
+    async function fetchGoogleEmail(token) {
+      try {
+        const res = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        if (!res.ok) return null;
+        const info = await res.json();
+        return info.email || null;
+      } catch {
+        return null;
+      }
+    }
+
+    function loginGoogleDrive() {
+      if (!window.google?.accounts?.oauth2) {
+        return setSyncState("Carregando Google…");
       }
       const owner = currentOwner;
-      if (!tokenClients[owner]) {
-        tokenClients[owner] = google.accounts.oauth2.initTokenClient({
+      const s = sessions[owner];
+
+      if (!s.client) {
+        s.client = google.accounts.oauth2.initTokenClient({
           client_id: GOOGLE_CLIENT_IDS[owner],
           scope: DRIVE_SCOPE,
-          callback: (resp) => {
-            if (resp.error) return setStatus(`Erro Drive (${ownerLabel(owner)}): ` + resp.error);
-            driveTokens[owner] = resp.access_token;
-            updateDriveAuthUI();
-            setStatus(`Google Drive conectado para ${ownerLabel(owner)}!`);
+          callback: async (resp) => {
+            if (resp.error) {
+              setSyncState("Falha no login Drive");
+              return;
+            }
+            s.token = resp.access_token;
+            s.expiresAt = Date.now() + (Number(resp.expires_in || 3600) * 1000);
+            s.email = await fetchGoogleEmail(s.token);
+
+            syncAuthUI();
+            setSyncState("Drive conectado");
+            // Sincronização automática ao entrar
+            await autoSyncFromDrive(owner);
           }
         });
       }
-      tokenClients[owner].requestAccessToken({ prompt: "consent" });
+      s.client.requestAccessToken({ prompt: "" });
     }
 
-    function disconnectGoogleDrive() {
-      const token = driveTokens[currentOwner];
-      if (token && window.google && google.accounts && google.accounts.oauth2) {
-        google.accounts.oauth2.revoke(token, () => {});
+    function logoutGoogleDrive() {
+      const s = sessions[currentOwner];
+      if (s.token && window.google?.accounts?.oauth2) {
+        google.accounts.oauth2.revoke(s.token, () => {});
       }
-      driveTokens[currentOwner] = null;
-      updateDriveAuthUI();
-      setStatus(`Google Drive desconectado (${ownerLabel(currentOwner)}).`);
+      s.token = null;
+      s.email = null;
+      s.expiresAt = 0;
+      syncAuthUI();
+      setSyncState("Drive desconectado");
     }
 
-    function fileToDataURL(blob) {
+    function readFileAsDataURL(file) {
       return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(reader.result);
-        reader.onerror = reject;
-        reader.readAsDataURL(blob);
+        const r = new FileReader();
+        r.onload = () => resolve(r.result);
+        r.onerror = reject;
+        r.readAsDataURL(file);
       });
     }
 
-    async function uploadToDrive(file, fileName, token, existingFileId) {
-      const metadata = { name: fileName, mimeType: file.type };
+    async function upsertDriveFile(file, side, owner, token) {
+      const meta = getMeta(owner);
+      const field = side === "front" ? "frontFileId" : "backFileId";
+      const fileName = `cartao_${owner}_${side}.jpg`;
+      const existingId = meta[field];
+
       const form = new FormData();
-      form.append("metadata", new Blob([JSON.stringify(metadata)], { type: "application/json" }));
+      form.append("metadata", new Blob([JSON.stringify({ name: fileName, mimeType: file.type || "image/jpeg" })], { type: "application/json" }));
       form.append("file", file);
 
-      const endpoint = existingFileId
-        ? `https://www.googleapis.com/upload/drive/v3/files/${existingFileId}?uploadType=multipart&fields=id`
+      const url = existingId
+        ? `https://www.googleapis.com/upload/drive/v3/files/${existingId}?uploadType=multipart&fields=id`
         : "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id";
-      const method = existingFileId ? "PATCH" : "POST";
 
-      const res = await fetch(endpoint, {
-        method,
+      const res = await fetch(url, {
+        method: existingId ? "PATCH" : "POST",
         headers: { Authorization: `Bearer ${token}` },
         body: form
       });
-      if (!res.ok) throw new Error("Falha no upload para o Google Drive");
+
+      if (res.status === 404 && existingId) {
+        setMeta(owner, { [field]: null });
+        return upsertDriveFile(file, side, owner, token);
+      }
+      if (!res.ok) throw new Error("Upload Drive falhou");
       const json = await res.json();
+      setMeta(owner, { [field]: json.id, updatedAt: new Date().toISOString() });
       return json.id;
     }
 
-    async function findDriveFileByName(fileName, token) {
+    async function findDriveFileId(owner, side, token) {
+      const fileName = `cartao_${owner}_${side}.jpg`;
       const q = encodeURIComponent(`name = '${fileName}' and trashed = false`);
-      const res = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,modifiedTime)&orderBy=modifiedTime%20desc&pageSize=1`, {
+      const res = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id)&pageSize=1`, {
         headers: { Authorization: `Bearer ${token}` }
       });
-      if (!res.ok) throw new Error("Falha ao consultar arquivos no Drive");
-      const json = await res.json();
-      return (json.files && json.files[0]) || null;
+      if (!res.ok) return null;
+      const data = await res.json();
+      return data.files?.[0]?.id || null;
     }
 
-    async function downloadFromDrive(fileId, token) {
+    async function downloadDriveImage(fileId, token) {
       const res = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, {
         headers: { Authorization: `Bearer ${token}` }
       });
-      if (!res.ok) throw new Error("Falha ao baixar imagem do Drive");
+      if (!res.ok) return null;
       const blob = await res.blob();
-      return fileToDataURL(blob);
+      return readFileAsDataURL(blob);
     }
 
-    async function saveAndUploadCard() {
-      const frontFile = document.getElementById("frontFile").files[0];
-      const backFile = document.getElementById("backFile").files[0];
-      if (!frontFile && !backFile) return setStatus("Selecione pelo menos uma foto.");
+    async function autoSyncFromDrive(owner) {
+      if (!hasValidToken(owner)) return;
+      const token = sessions[owner].token;
+      const meta = getMeta(owner);
+      let updated = false;
 
-      const token = driveTokens[currentOwner];
-      const meta = getMeta(currentOwner);
-
-      try {
-        setStatus("Salvando em qualidade extrema...");
-        let frontId = meta.frontFileId || null;
-        let backId = meta.backFileId || null;
-
-        if (frontFile) {
-          const dataUrl = await fileToDataURL(frontFile);
-          await idbSet(`${currentOwner}_front`, dataUrl);
-          if (token) {
-            frontId = await uploadToDrive(frontFile, `cartao_${currentOwner}_frente.jpg`, token, frontId);
+      for (const side of ["front", "back"]) {
+        const field = side === "front" ? "frontFileId" : "backFileId";
+        let fileId = meta[field] || await findDriveFileId(owner, side, token);
+        if (fileId) {
+          const dataUrl = await downloadDriveImage(fileId, token);
+          if (dataUrl) {
+            await saveImageLocal(`${owner}_${side}`, dataUrl);
+            setMeta(owner, { [field]: fileId });
+            updated = true;
           }
         }
-        if (backFile) {
-          const dataUrl = await fileToDataURL(backFile);
-          await idbSet(`${currentOwner}_back`, dataUrl);
-          if (token) {
-            backId = await uploadToDrive(backFile, `cartao_${currentOwner}_verso.jpg`, token, backId);
-          }
-        }
+      }
 
-        setMeta(currentOwner, {
-          frontFileId: frontId,
-          backFileId: backId,
-          updatedAt: new Date().toISOString()
-        });
-
-        document.getElementById("frontFile").value = "";
-        document.getElementById("backFile").value = "";
-        await renderCardFromLocal(currentOwner);
-        setStatus("Salvo offline" + (token ? " e enviado ao Google Drive!" : " (conecte o Drive para backup)."));
-        closeModal();
-      } catch (err) {
-        setStatus("Erro: " + err.message);
+      if (updated && owner === currentOwner) {
+        await renderCards();
+        setSyncState("Sincronizado com Drive");
       }
     }
 
-    async function syncFromDrive() {
-      const token = driveTokens[currentOwner];
-      if (!token) return setStatus(`Conecte o Google Drive de ${ownerLabel(currentOwner)} primeiro.`);
+    async function handleAutoSave(side, inputEl) {
+      const file = inputEl.files?.[0];
+      if (!file) return;
 
+      const owner = currentOwner;
       try {
-        setStatus("Buscando cartões no Google Drive...");
-        const meta = getMeta(currentOwner);
+        setSyncState("Salvando localmente…");
+        const dataUrl = await readFileAsDataURL(file);
+        await saveImageLocal(`${owner}_${side}`, dataUrl);
+        await renderCards();
 
-        const frontFile = meta.frontFileId
-          ? { id: meta.frontFileId }
-          : await findDriveFileByName(`cartao_${currentOwner}_frente.jpg`, token);
-
-        const backFile = meta.backFileId
-          ? { id: meta.backFileId }
-          : await findDriveFileByName(`cartao_${currentOwner}_verso.jpg`, token);
-
-        if (!frontFile && !backFile) {
-          return setStatus("Nenhum arquivo do cartão encontrado nesse Google Drive.");
+        if (hasValidToken(owner)) {
+          setSyncState("Enviando ao Drive…");
+          await upsertDriveFile(file, side, owner, sessions[owner].token);
+          setSyncState("Salvo local + Drive");
+        } else {
+          setSyncState("Salvo offline (entre no Drive p/ backup)");
         }
-
-        if (frontFile) {
-          const frontUrl = await downloadFromDrive(frontFile.id, token);
-          await idbSet(`${currentOwner}_front`, frontUrl);
-        }
-        if (backFile) {
-          const backUrl = await downloadFromDrive(backFile.id, token);
-          await idbSet(`${currentOwner}_back`, backUrl);
-        }
-
-        setMeta(currentOwner, {
-          frontFileId: frontFile ? frontFile.id : meta.frontFileId || null,
-          backFileId: backFile ? backFile.id : meta.backFileId || null,
-          updatedAt: new Date().toISOString()
-        });
-
-        await renderCardFromLocal(currentOwner);
-        setStatus("Sincronizado do Google Drive em máxima qualidade!");
-        closeModal();
-      } catch (err) {
-        setStatus("Erro sync: " + err.message);
+      } catch {
+        setSyncState("Erro ao salvar");
+      } finally {
+        inputEl.value = "";
       }
     }
 
+    async function requestKeepAwake() {
+      try {
+        if ("wakeLock" in navigator && document.visibilityState === "visible") {
+          wakeLockSentinel = await navigator.wakeLock.request("screen");
+        }
+      } catch {
+        // Ignorado em navegadores sem suporte
+      }
+    }
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") requestKeepAwake();
+    });
+
+    // Inicialização imediata (brilho/nitidez já ativos + cache local)
+    requestKeepAwake();
     selectOwner(currentOwner);
   </script>
 </body>
