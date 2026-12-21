@@ -44,11 +44,10 @@
       min-height: 100dvh;
       display: flex;
       flex-direction: column;
-      justify-content: space-between;
-      padding: max(16px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom));
+      padding: max(16px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
       max-width: 460px;
       margin: 0 auto;
-      gap: 16px;
+      gap: 20px;
     }
 
     .topbar { display: flex; align-items: center; gap: 10px; }
@@ -74,7 +73,7 @@
       padding: 9px 12px;
       border-radius: 999px;
       cursor: pointer;
-      transition: background 0.25s ease, color 0.25s ease, transform 0.15s ease;
+      transition: background 0.25s ease, color 0.25s ease;
     }
 
     .segmented button.active {
@@ -101,10 +100,8 @@
     .stage-wrap {
       flex: 1;
       display: flex;
-      flex-direction: column;
-      justify-content: center;
       align-items: center;
-      gap: 14px;
+      justify-content: center;
     }
 
     .card-shadow {
@@ -123,7 +120,6 @@
       transition: transform 0.72s cubic-bezier(0.2, 0.9, 0.25, 1);
       will-change: transform;
       cursor: pointer;
-      touch-action: manipulation;
     }
 
     .card-3d.flipped { transform: rotateY(180deg); }
@@ -133,6 +129,7 @@
       inset: 0;
       border-radius: var(--radius);
       overflow: hidden;
+      clip-path: inset(0 round var(--radius));
       backface-visibility: hidden;
       -webkit-backface-visibility: hidden;
       background: #ffffff;
@@ -147,6 +144,7 @@
       display: block;
       object-fit: cover;
       object-position: center;
+      border-radius: var(--radius);
       filter: brightness(var(--brightness)) contrast(var(--contrast)) saturate(1.06);
       transform: scale(1.01);
     }
@@ -157,43 +155,9 @@
       background: linear-gradient(145deg, #1b1933, #0f0d1f);
       color: var(--muted);
       display: flex;
-      flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 6px;
       font-size: 14px;
-      text-align: center;
-      padding: 20px;
-    }
-
-    .meta-strip {
-      width: 100%;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-size: 12px;
-      color: var(--muted);
-      padding: 0 4px;
-      gap: 8px;
-    }
-
-    #syncInfo {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      max-width: 72%;
-      text-align: right;
-    }
-
-    .pill-action {
-      border: 1px solid var(--border);
-      background: var(--surface);
-      color: var(--text);
-      font-size: 12px;
-      font-weight: 600;
-      padding: 6px 12px;
-      border-radius: 999px;
-      cursor: pointer;
     }
 
     .gate {
@@ -210,11 +174,11 @@
 
     .gate-card {
       width: 100%;
-      max-width: 390px;
+      max-width: 360px;
       background: rgba(255, 255, 255, 0.07);
       border: 1px solid var(--border);
       border-radius: 26px;
-      padding: 26px 22px;
+      padding: 24px 20px;
       display: flex;
       flex-direction: column;
       gap: 14px;
@@ -223,74 +187,15 @@
     }
 
     .gate-logo {
-      width: 68px;
-      height: 68px;
+      width: 64px;
+      height: 64px;
       border-radius: 18px;
       object-fit: cover;
       margin: 0 auto;
       border: 1px solid var(--border);
-      box-shadow: 0 12px 26px rgba(0, 0, 0, 0.45);
     }
 
-    .gate-card h2 { margin: 0; font-size: 20px; }
-    .gate-card p { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.45; }
-
-    /* Tela cheia vertical real ocupando 100% da viewport */
-    .zoom-overlay {
-      position: fixed;
-      inset: 0;
-      background: #ffffff;
-      display: none;
-      align-items: center;
-      justify-content: center;
-      z-index: 95;
-      overflow: hidden;
-      touch-action: none;
-    }
-    .zoom-overlay.open { display: flex; }
-
-    .zoom-stage {
-      position: relative;
-      transform-origin: center center;
-      background: #ffffff;
-      overflow: hidden;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    .zoom-stage img {
-      width: 100%;
-      height: 100%;
-      display: block;
-      object-fit: cover;
-      filter: brightness(1.38) contrast(1.28) saturate(1.1);
-    }
-
-    .zoom-stage.fit-contain img {
-      object-fit: contain;
-    }
-
-    .zoom-controls {
-      position: fixed;
-      top: max(12px, env(safe-area-inset-top));
-      right: 12px;
-      z-index: 100;
-      display: flex;
-      gap: 8px;
-    }
-
-    .zoom-btn {
-      border: 0;
-      border-radius: 999px;
-      background: rgba(10, 8, 29, 0.82);
-      color: #ffffff;
-      font-size: 13px;
-      font-weight: 600;
-      padding: 10px 14px;
-      cursor: pointer;
-      backdrop-filter: blur(10px);
-    }
+    .gate-card h2 { margin: 0; font-size: 19px; }
 
     .backdrop {
       position: fixed;
@@ -369,14 +274,13 @@
     <div class="gate-card">
       <img src="./hj.jpeg" alt="Logo Carteira Saúde" class="gate-logo" />
       <h2>Carteira Saúde</h2>
-      <p id="gateSubtitle">Entre com o Google Drive para acessar a pasta <strong>Carteira Saude</strong>.</p>
       <div class="segmented">
         <button id="gate-junior" class="active" onclick="selectOwner('junior')">Junior</button>
         <button id="gate-bruna" onclick="selectOwner('bruna')">Bruna</button>
       </div>
       <button class="btn primary" onclick="loginDrive(true)">Entrar com Google Drive</button>
-      <button class="btn" id="offlineEnterBtn" onclick="enterOfflineOnly()" style="display:none;">Continuar offline (cache local)</button>
-      <span id="gateStatus" style="font-size:12px;color:var(--muted);min-height:16px;"></span>
+      <button class="btn" id="offlineEnterBtn" onclick="enterOfflineOnly()" style="display:none;">Continuar offline</button>
+      <span id="gateStatus" style="font-size:12px;color:var(--muted);min-height:14px;"></span>
     </div>
   </section>
 
@@ -386,76 +290,48 @@
         <button id="tab-junior" class="active" onclick="selectOwner('junior')">Junior</button>
         <button id="tab-bruna" onclick="selectOwner('bruna')">Bruna</button>
       </div>
-      <button class="icon-btn" title="Ampliar na tela inteira" onclick="openZoom()">⤢</button>
-      <button class="icon-btn" title="Gerenciar" onclick="openSheet()">⚙️</button>
+      <button class="icon-btn" title="Configurações" onclick="openSheet()">⚙️</button>
     </header>
 
     <main class="stage-wrap">
       <div class="card-shadow">
-        <div
-          class="card-3d"
-          id="card3d"
-          onpointerdown="handleCardPointerDown(event)"
-          onpointerup="handleCardPointerUp()"
-          onpointercancel="cancelHoldTimer()"
-          onpointerleave="cancelHoldTimer()"
-        >
+        <div class="card-3d" id="card3d" onclick="flipCard()">
           <div class="face front" id="frontFace">
-            <div class="empty">Carregando frente…</div>
+            <div class="empty">Frente</div>
           </div>
           <div class="face back" id="backFace">
-            <div class="empty">Carregando verso…</div>
+            <div class="empty">Verso</div>
           </div>
         </div>
       </div>
-
-      <div class="meta-strip">
-        <span id="sideInfo">Frente · Toque p/ girar · Segure p/ tela cheia</span>
-        <span id="syncInfo">Offline pronto</span>
-      </div>
     </main>
-
-    <div class="meta-strip">
-      <span>Pasta: Carteira Saude</span>
-      <button class="pill-action" onclick="openZoom()">Leitura ampliada</button>
-    </div>
-  </div>
-
-  <div class="zoom-overlay" id="zoomOverlay" onclick="closeZoom()">
-    <div class="zoom-controls" onclick="event.stopPropagation()">
-      <button class="zoom-btn" id="fitModeBtn" onclick="toggleFitMode()">Ver tudo</button>
-      <button class="zoom-btn" onclick="flipZoomSide()">↻ Virar</button>
-      <button class="zoom-btn" onclick="closeZoom()">Fechar</button>
-    </div>
-    <div class="zoom-stage" id="zoomStage" onclick="event.stopPropagation(); flipZoomSide();">
-      <img id="zoomImg" alt="Cartão em tela cheia" />
-    </div>
   </div>
 
   <div class="backdrop" id="sheetBackdrop" onclick="if(event.target.id==='sheetBackdrop')closeSheet()">
     <div class="sheet">
-      <h3 id="sheetTitle">Cartão Junior</h3>
+      <h3 id="sheetTitle">Junior</h3>
 
       <button id="driveLoginBtn" class="btn primary" onclick="loginDrive(false)">Entrar com Google Drive</button>
 
       <div id="driveConnectedBar" class="connected-bar">
-        <span id="driveEmailText">Drive conectado</span>
+        <span id="driveEmailText">Conectado</span>
         <button onclick="logoutDrive()">Sair</button>
       </div>
 
-      <button class="btn" onclick="toggleUpdateBox()">Atualizar fotos (frente e verso)</button>
+      <button class="btn" onclick="toggleUpdateBox()">Atualizar fotos</button>
 
       <div id="updateBox" class="update-box">
         <label class="file-label">
-          Frente (salva local + envia ao Drive)
+          Frente
           <input type="file" accept="image/*" onchange="onPickImage('front', this)" />
         </label>
         <label class="file-label">
-          Verso (salva local + envia ao Drive)
+          Verso
           <input type="file" accept="image/*" onchange="onPickImage('back', this)" />
         </label>
       </div>
 
+      <span id="sheetStatus" style="font-size:12px;color:var(--muted);min-height:14px;"></span>
       <button class="btn" onclick="closeSheet()">Fechar</button>
     </div>
   </div>
@@ -480,13 +356,7 @@
       : (localStorage.getItem("wallet_owner") === "bruna" ? "bruna" : "junior");
 
     let flipped = false;
-    let zoomFlipped = false;
-    let zoomContainMode = false;
-    let activeDriveObjectUrls = { front: null, back: null };
-    let trimmedZoomCache = { front: null, back: null };
-    let renderedUrls = { front: null, back: null };
-    let holdTimer = null;
-    let holdTriggered = false;
+    let activeObjectUrls = { front: null, back: null };
     let wakeLockSentinel = null;
 
     const DB_NAME = "WalletHealthDB";
@@ -540,17 +410,16 @@
     }
 
     function isOnlineWithDrive(owner) { return navigator.onLine && hasToken(owner); }
-    function setSyncInfo(txt) { document.getElementById("syncInfo").textContent = txt; }
     function setGateStatus(txt) { document.getElementById("gateStatus").textContent = txt; }
+    function setSheetStatus(txt) { document.getElementById("sheetStatus").textContent = txt; }
 
-    function revokeDriveObjectUrls() {
+    function revokeObjectUrls() {
       for (const side of ["front", "back"]) {
-        if (activeDriveObjectUrls[side]) {
-          URL.revokeObjectURL(activeDriveObjectUrls[side]);
-          activeDriveObjectUrls[side] = null;
+        if (activeObjectUrls[side]) {
+          URL.revokeObjectURL(activeObjectUrls[side]);
+          activeObjectUrls[side] = null;
         }
       }
-      trimmedZoomCache = { front: null, back: null };
     }
 
     function syncAuthUI() {
@@ -559,7 +428,7 @@
       document.getElementById("driveConnectedBar").classList.toggle("active", ok);
       if (ok) {
         document.getElementById("driveEmailText").textContent =
-          sessions[currentOwner].email || `Drive conectado (${labelOwner(currentOwner)})`;
+          sessions[currentOwner].email || labelOwner(currentOwner);
       }
     }
 
@@ -567,7 +436,6 @@
       document.getElementById("loginGate").classList.remove("open");
       setMeta(currentOwner, { sourceMode: "local" });
       await renderFromLocalStorage();
-      setSyncInfo("Offline · Local");
     }
 
     async function selectOwner(owner) {
@@ -582,14 +450,12 @@
         document.getElementById(id).classList.toggle("active", currentOwner === "bruna");
       }
 
-      document.getElementById("sheetTitle").textContent = `Cartão ${labelOwner(currentOwner)}`;
-      document.getElementById("gateSubtitle").innerHTML =
-        `Entre com o Google Drive de <strong>${labelOwner(currentOwner)}</strong> para acessar a pasta <strong>Carteira Saude</strong>.`;
+      document.getElementById("sheetTitle").textContent = labelOwner(currentOwner);
       document.getElementById("updateBox").classList.remove("open");
+      setSheetStatus("");
 
       flipped = false;
       document.getElementById("card3d").classList.remove("flipped");
-      document.getElementById("sideInfo").textContent = "Frente · Toque p/ girar · Segure p/ tela cheia";
 
       syncAuthUI();
 
@@ -601,7 +467,7 @@
     }
 
     async function renderFromLocalStorage() {
-      revokeDriveObjectUrls();
+      revokeObjectUrls();
       const frontBlob = await loadLocalBlob(`${currentOwner}_front`);
       const backBlob = await loadLocalBlob(`${currentOwner}_back`);
       const hasAny = Boolean(frontBlob || backBlob);
@@ -609,190 +475,22 @@
 
       const frontUrl = frontBlob ? URL.createObjectURL(frontBlob) : null;
       const backUrl = backBlob ? URL.createObjectURL(backBlob) : null;
-
-      activeDriveObjectUrls = { front: frontUrl, back: backUrl };
-      renderedUrls = { front: frontUrl, back: backUrl };
+      activeObjectUrls = { front: frontUrl, back: backUrl };
 
       document.getElementById("frontFace").innerHTML = frontUrl
         ? `<img src="${frontUrl}" alt="Frente ${labelOwner(currentOwner)}" />`
-        : `<div class="empty"><strong>Frente não salva</strong><span>Entre no Drive ou toque em ⚙️</span></div>`;
+        : `<div class="empty">Frente</div>`;
 
       document.getElementById("backFace").innerHTML = backUrl
         ? `<img src="${backUrl}" alt="Verso ${labelOwner(currentOwner)}" />`
-        : `<div class="empty"><strong>Verso não salvo</strong><span>Entre no Drive ou toque em ⚙️</span></div>`;
-
-      setSyncInfo(hasAny ? "Offline · Local" : "Sem cache local");
+        : `<div class="empty">Verso</div>`;
     }
 
     function flipCard() {
       flipped = !flipped;
       document.getElementById("card3d").classList.toggle("flipped", flipped);
-      document.getElementById("sideInfo").textContent = flipped
-        ? "Verso · Toque p/ girar · Segure p/ tela cheia"
-        : "Frente · Toque p/ girar · Segure p/ tela cheia";
       if (navigator.vibrate) navigator.vibrate(10);
     }
-
-    function handleCardPointerDown(event) {
-      if (event.pointerType === "mouse" && event.button !== 0) return;
-      holdTriggered = false;
-      cancelHoldTimer();
-      holdTimer = setTimeout(() => {
-        holdTriggered = true;
-        if (navigator.vibrate) navigator.vibrate(25);
-        openZoom();
-      }, 360);
-    }
-
-    function handleCardPointerUp() {
-      const wasHold = holdTriggered;
-      cancelHoldTimer();
-      if (!wasHold) flipCard();
-    }
-
-    function cancelHoldTimer() {
-      if (holdTimer) {
-        clearTimeout(holdTimer);
-        holdTimer = null;
-      }
-    }
-
-    // Recorta bordas brancas sólidas do print antes de ocupar a tela inteira
-    function trimWhiteBorders(src) {
-      return new Promise((resolve) => {
-        const img = new Image();
-        img.crossOrigin = "anonymous";
-        img.onload = () => {
-          try {
-            const maxDim = 1800;
-            const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
-            const w = Math.max(1, Math.round(img.width * scale));
-            const h = Math.max(1, Math.round(img.height * scale));
-            const canvas = document.createElement("canvas");
-            canvas.width = w;
-            canvas.height = h;
-            const ctx = canvas.getContext("2d", { willReadFrequently: true });
-            ctx.drawImage(img, 0, 0, w, h);
-
-            const { data } = ctx.getImageData(0, 0, w, h);
-            const isNearWhite = (idx) => data[idx] > 244 && data[idx + 1] > 244 && data[idx + 2] > 244;
-
-            let top = 0, bottom = h - 1, left = 0, right = w - 1;
-            while (top < bottom) {
-              let whiteRow = true;
-              for (let x = 0; x < w; x += 4) {
-                if (!isNearWhite((top * w + x) * 4)) { whiteRow = false; break; }
-              }
-              if (!whiteRow) break;
-              top++;
-            }
-            while (bottom > top) {
-              let whiteRow = true;
-              for (let x = 0; x < w; x += 4) {
-                if (!isNearWhite((bottom * w + x) * 4)) { whiteRow = false; break; }
-              }
-              if (!whiteRow) break;
-              bottom--;
-            }
-            while (left < right) {
-              let whiteCol = true;
-              for (let y = top; y <= bottom; y += 4) {
-                if (!isNearWhite((y * w + left) * 4)) { whiteCol = false; break; }
-              }
-              if (!whiteCol) break;
-              left++;
-            }
-            while (right > left) {
-              let whiteCol = true;
-              for (let y = top; y <= bottom; y += 4) {
-                if (!isNearWhite((y * w + right) * 4)) { whiteCol = false; break; }
-              }
-              if (!whiteCol) break;
-              right--;
-            }
-
-            const cw = right - left + 1;
-            const ch = bottom - top + 1;
-            if (cw < w * 0.25 || ch < h * 0.25) return resolve(src);
-
-            const out = document.createElement("canvas");
-            out.width = cw;
-            out.height = ch;
-            out.getContext("2d").drawImage(canvas, left, top, cw, ch, 0, 0, cw, ch);
-            out.toBlob((blob) => resolve(blob ? URL.createObjectURL(blob) : src), "image/jpeg", 0.96);
-          } catch {
-            resolve(src);
-          }
-        };
-        img.onerror = () => resolve(src);
-        img.src = src;
-      });
-    }
-
-    function fitZoomStage() {
-      const stage = document.getElementById("zoomStage");
-      const vw = window.innerWidth;
-      const vh = window.innerHeight;
-      const isPortrait = vh >= vw;
-
-      if (isPortrait) {
-        // Caixa rotacionada 90deg cobre 100% da tela vertical sem sobras
-        stage.style.width = `${vh}px`;
-        stage.style.height = `${vw}px`;
-        stage.style.transform = "rotate(90deg)";
-      } else {
-        stage.style.width = `${vw}px`;
-        stage.style.height = `${vh}px`;
-        stage.style.transform = "none";
-      }
-      stage.classList.toggle("fit-contain", zoomContainMode);
-      document.getElementById("fitModeBtn").textContent = zoomContainMode ? "Tela cheia" : "Ver tudo";
-    }
-
-    function toggleFitMode() {
-      zoomContainMode = !zoomContainMode;
-      fitZoomStage();
-    }
-
-    async function syncZoomImage() {
-      const side = zoomFlipped ? "back" : "front";
-      const rawSrc = renderedUrls[side];
-      if (!rawSrc) return;
-
-      if (!trimmedZoomCache[side]) {
-        trimmedZoomCache[side] = await trimWhiteBorders(rawSrc);
-      }
-      document.getElementById("zoomImg").src = trimmedZoomCache[side] || rawSrc;
-      fitZoomStage();
-    }
-
-    async function openZoom() {
-      zoomFlipped = flipped;
-      const side = zoomFlipped ? "back" : "front";
-      if (!renderedUrls[side]) return;
-      zoomContainMode = false;
-      document.getElementById("zoomOverlay").classList.add("open");
-      await syncZoomImage();
-      keepAwake();
-    }
-
-    async function flipZoomSide() {
-      zoomFlipped = !zoomFlipped;
-      flipped = zoomFlipped;
-      document.getElementById("card3d").classList.toggle("flipped", flipped);
-      document.getElementById("sideInfo").textContent = flipped
-        ? "Verso · Toque p/ girar · Segure p/ tela cheia"
-        : "Frente · Toque p/ girar · Segure p/ tela cheia";
-      await syncZoomImage();
-    }
-
-    function closeZoom() {
-      document.getElementById("zoomOverlay").classList.remove("open");
-    }
-
-    window.addEventListener("resize", () => {
-      if (document.getElementById("zoomOverlay").classList.contains("open")) fitZoomStage();
-    });
 
     function openSheet() {
       syncAuthUI();
@@ -802,6 +500,7 @@
     function closeSheet() {
       document.getElementById("sheetBackdrop").classList.remove("open");
       document.getElementById("updateBox").classList.remove("open");
+      setSheetStatus("");
     }
 
     function toggleUpdateBox() { document.getElementById("updateBox").classList.toggle("open"); }
@@ -819,8 +518,8 @@
 
     function loginDrive(fromGate) {
       if (!window.google?.accounts?.oauth2) {
-        setGateStatus("Carregando Google…");
-        setSyncInfo("Carregando Google…");
+        setGateStatus("Carregando…");
+        setSheetStatus("Carregando…");
         return;
       }
       const owner = currentOwner;
@@ -832,8 +531,8 @@
           scope: DRIVE_SCOPE,
           callback: async (resp) => {
             if (resp.error) {
-              setGateStatus(`Falha no login: ${resp.error}`);
-              setSyncInfo(`Erro Drive: ${resp.error}`);
+              setGateStatus(resp.error);
+              setSheetStatus(resp.error);
               return;
             }
             s.token = resp.access_token;
@@ -872,7 +571,7 @@
       const s = sessions[owner];
 
       if (navigator.onLine && hasToken(owner)) {
-        setSyncInfo("Salvando para local antes de sair…");
+        setSheetStatus("Salvando local…");
         try { await persistCurrentDriveToLocal(owner); } catch {}
       }
 
@@ -884,7 +583,7 @@
       s.expiresAt = 0;
       syncAuthUI();
       await renderFromLocalStorage();
-      setSyncInfo("Salvo local · Offline pronto");
+      setSheetStatus("");
       document.getElementById("loginGate").classList.add("open");
     }
 
@@ -960,9 +659,8 @@
         return;
       }
 
-      setSyncInfo("Puxando do Drive…");
       const token = sessions[owner].token;
-      const nextObjectUrls = { front: null, back: null };
+      const nextUrls = { front: null, back: null };
       const nextIds = {};
 
       try {
@@ -971,13 +669,12 @@
           if (!fileId) continue;
           const blob = await downloadDriveBlob(fileId, token);
           if (!blob) continue;
-          nextObjectUrls[side] = URL.createObjectURL(blob);
+          nextUrls[side] = URL.createObjectURL(blob);
           nextIds[side === "front" ? "frontFileId" : "backFileId"] = fileId;
         }
 
-        revokeDriveObjectUrls();
-        activeDriveObjectUrls = nextObjectUrls;
-        renderedUrls = nextObjectUrls;
+        revokeObjectUrls();
+        activeObjectUrls = nextUrls;
 
         setMeta(owner, {
           ...nextIds,
@@ -985,21 +682,15 @@
           sourceMode: "drive"
         });
 
-        document.getElementById("frontFace").innerHTML = nextObjectUrls.front
-          ? `<img src="${nextObjectUrls.front}" alt="Frente ${labelOwner(owner)}" />`
-          : `<div class="empty"><strong>Frente não encontrada no Drive</strong><span>Envie em ⚙️</span></div>`;
+        document.getElementById("frontFace").innerHTML = nextUrls.front
+          ? `<img src="${nextUrls.front}" alt="Frente ${labelOwner(owner)}" />`
+          : `<div class="empty">Frente</div>`;
 
-        document.getElementById("backFace").innerHTML = nextObjectUrls.back
-          ? `<img src="${nextObjectUrls.back}" alt="Verso ${labelOwner(owner)}" />`
-          : `<div class="empty"><strong>Verso não encontrado no Drive</strong><span>Envie em ⚙️</span></div>`;
-
-        if (document.getElementById("zoomOverlay").classList.contains("open")) {
-          await syncZoomImage();
-        }
-
-        setSyncInfo("Online · Somente Drive");
+        document.getElementById("backFace").innerHTML = nextUrls.back
+          ? `<img src="${nextUrls.back}" alt="Verso ${labelOwner(owner)}" />`
+          : `<div class="empty">Verso</div>`;
       } catch (err) {
-        setSyncInfo(err.message || "Falha ao ler Drive");
+        setSheetStatus(err.message || "Erro Drive");
       }
     }
 
@@ -1036,8 +727,7 @@
         res = await send(null);
       }
       if (!res.ok) {
-        const txt = await res.text().catch(() => "");
-        const err = new Error(`Drive ${res.status}: ${txt.slice(0, 120) || "falha"}`);
+        const err = new Error(`Drive ${res.status}`);
         err.status = res.status;
         throw err;
       }
@@ -1052,7 +742,6 @@
       const owner = currentOwner;
 
       try {
-        setSyncInfo("Salvando local…");
         await saveLocalBlob(`${owner}_${side}`, file);
         setMeta(owner, {
           [`${side}SavedAt`]: new Date().toISOString(),
@@ -1061,23 +750,23 @@
 
         if (!isOnlineWithDrive(owner)) {
           await renderFromLocalStorage();
-          setSyncInfo("Salvo local · Offline");
+          setSheetStatus("Salvo local");
           return;
         }
 
-        setSyncInfo("Enviando p/ Carteira Saude…");
+        setSheetStatus("Enviando…");
         await upsertDrive(file, side, owner, sessions[owner].token);
         await fetchDriveOnlyAndRender(owner);
-        setSyncInfo("Salvo local + Drive ✓");
+        setSheetStatus("Salvo");
       } catch (err) {
         if (err.status === 401) {
           sessions[owner].token = null;
           syncAuthUI();
           await renderFromLocalStorage();
-          setSyncInfo("Sessão expirada · Local");
+          setSheetStatus("Sessão expirada");
           return;
         }
-        setSyncInfo(err.message || "Falha no Drive");
+        setSheetStatus(err.message || "Falha");
       } finally {
         input.value = "";
       }
