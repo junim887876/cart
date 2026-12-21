@@ -10,7 +10,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" href="./hj.jpeg" />
   <link rel="icon" type="image/jpeg" href="./hj.jpeg" />
-  <title>Cart</title>
+  <title>Carteira Saúde</title>
 
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 
@@ -235,7 +235,7 @@
     .gate-card h2 { margin: 0; font-size: 20px; }
     .gate-card p { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.45; }
 
-    /* Overlay vertical de tela cheia com brilho alto */
+    /* Tela cheia vertical real ocupando 100% da viewport */
     .zoom-overlay {
       position: fixed;
       inset: 0;
@@ -245,33 +245,36 @@
       justify-content: center;
       z-index: 95;
       overflow: hidden;
+      touch-action: none;
     }
     .zoom-overlay.open { display: flex; }
 
-    .zoom-rotated {
+    .zoom-stage {
       position: relative;
-      width: 100dvh;
-      height: 100vw;
-      transform: rotate(90deg);
       transform-origin: center center;
+      background: #ffffff;
+      overflow: hidden;
       display: flex;
       align-items: center;
       justify-content: center;
-      background: #ffffff;
     }
 
-    .zoom-rotated img {
+    .zoom-stage img {
       width: 100%;
       height: 100%;
-      object-fit: contain;
-      filter: brightness(1.34) contrast(1.24) saturate(1.08);
       display: block;
+      object-fit: cover;
+      filter: brightness(1.38) contrast(1.28) saturate(1.1);
+    }
+
+    .zoom-stage.fit-contain img {
+      object-fit: contain;
     }
 
     .zoom-controls {
       position: fixed;
-      top: max(14px, env(safe-area-inset-top));
-      right: 14px;
+      top: max(12px, env(safe-area-inset-top));
+      right: 12px;
       z-index: 100;
       display: flex;
       gap: 8px;
@@ -280,7 +283,7 @@
     .zoom-btn {
       border: 0;
       border-radius: 999px;
-      background: rgba(10, 8, 29, 0.78);
+      background: rgba(10, 8, 29, 0.82);
       color: #ffffff;
       font-size: 13px;
       font-weight: 600;
@@ -383,7 +386,7 @@
         <button id="tab-junior" class="active" onclick="selectOwner('junior')">Junior</button>
         <button id="tab-bruna" onclick="selectOwner('bruna')">Bruna</button>
       </div>
-      <button class="icon-btn" title="Ampliar na vertical" onclick="openZoom()">⤢</button>
+      <button class="icon-btn" title="Ampliar na tela inteira" onclick="openZoom()">⤢</button>
       <button class="icon-btn" title="Gerenciar" onclick="openSheet()">⚙️</button>
     </header>
 
@@ -420,11 +423,12 @@
 
   <div class="zoom-overlay" id="zoomOverlay" onclick="closeZoom()">
     <div class="zoom-controls" onclick="event.stopPropagation()">
+      <button class="zoom-btn" id="fitModeBtn" onclick="toggleFitMode()">Ver tudo</button>
       <button class="zoom-btn" onclick="flipZoomSide()">↻ Virar</button>
       <button class="zoom-btn" onclick="closeZoom()">Fechar</button>
     </div>
-    <div class="zoom-rotated" onclick="event.stopPropagation(); flipZoomSide();">
-      <img id="zoomImg" alt="Cartão ampliado na vertical" />
+    <div class="zoom-stage" id="zoomStage" onclick="event.stopPropagation(); flipZoomSide();">
+      <img id="zoomImg" alt="Cartão em tela cheia" />
     </div>
   </div>
 
@@ -477,7 +481,9 @@
 
     let flipped = false;
     let zoomFlipped = false;
+    let zoomContainMode = false;
     let activeDriveObjectUrls = { front: null, back: null };
+    let trimmedZoomCache = { front: null, back: null };
     let renderedUrls = { front: null, back: null };
     let holdTimer = null;
     let holdTriggered = false;
@@ -544,6 +550,7 @@
           activeDriveObjectUrls[side] = null;
         }
       }
+      trimmedZoomCache = { front: null, back: null };
     }
 
     function syncAuthUI() {
@@ -634,7 +641,7 @@
         holdTriggered = true;
         if (navigator.vibrate) navigator.vibrate(25);
         openZoom();
-      }, 380);
+      }, 360);
     }
 
     function handleCardPointerUp() {
@@ -650,42 +657,142 @@
       }
     }
 
-    function syncZoomImage() {
-      const src = zoomFlipped ? renderedUrls.back : renderedUrls.front;
-      if (!src) return;
-      document.getElementById("zoomImg").src = src;
+    // Recorta bordas brancas sólidas do print antes de ocupar a tela inteira
+    function trimWhiteBorders(src) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.crossOrigin = "anonymous";
+        img.onload = () => {
+          try {
+            const maxDim = 1800;
+            const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+            const w = Math.max(1, Math.round(img.width * scale));
+            const h = Math.max(1, Math.round(img.height * scale));
+            const canvas = document.createElement("canvas");
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext("2d", { willReadFrequently: true });
+            ctx.drawImage(img, 0, 0, w, h);
+
+            const { data } = ctx.getImageData(0, 0, w, h);
+            const isNearWhite = (idx) => data[idx] > 244 && data[idx + 1] > 244 && data[idx + 2] > 244;
+
+            let top = 0, bottom = h - 1, left = 0, right = w - 1;
+            while (top < bottom) {
+              let whiteRow = true;
+              for (let x = 0; x < w; x += 4) {
+                if (!isNearWhite((top * w + x) * 4)) { whiteRow = false; break; }
+              }
+              if (!whiteRow) break;
+              top++;
+            }
+            while (bottom > top) {
+              let whiteRow = true;
+              for (let x = 0; x < w; x += 4) {
+                if (!isNearWhite((bottom * w + x) * 4)) { whiteRow = false; break; }
+              }
+              if (!whiteRow) break;
+              bottom--;
+            }
+            while (left < right) {
+              let whiteCol = true;
+              for (let y = top; y <= bottom; y += 4) {
+                if (!isNearWhite((y * w + left) * 4)) { whiteCol = false; break; }
+              }
+              if (!whiteCol) break;
+              left++;
+            }
+            while (right > left) {
+              let whiteCol = true;
+              for (let y = top; y <= bottom; y += 4) {
+                if (!isNearWhite((y * w + right) * 4)) { whiteCol = false; break; }
+              }
+              if (!whiteCol) break;
+              right--;
+            }
+
+            const cw = right - left + 1;
+            const ch = bottom - top + 1;
+            if (cw < w * 0.25 || ch < h * 0.25) return resolve(src);
+
+            const out = document.createElement("canvas");
+            out.width = cw;
+            out.height = ch;
+            out.getContext("2d").drawImage(canvas, left, top, cw, ch, 0, 0, cw, ch);
+            out.toBlob((blob) => resolve(blob ? URL.createObjectURL(blob) : src), "image/jpeg", 0.96);
+          } catch {
+            resolve(src);
+          }
+        };
+        img.onerror = () => resolve(src);
+        img.src = src;
+      });
     }
 
-    async function lockScreenOrientationPortrait() {
-      try {
-        if (screen.orientation && screen.orientation.lock) {
-          await screen.orientation.lock("portrait");
-        }
-      } catch {}
+    function fitZoomStage() {
+      const stage = document.getElementById("zoomStage");
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const isPortrait = vh >= vw;
+
+      if (isPortrait) {
+        // Caixa rotacionada 90deg cobre 100% da tela vertical sem sobras
+        stage.style.width = `${vh}px`;
+        stage.style.height = `${vw}px`;
+        stage.style.transform = "rotate(90deg)";
+      } else {
+        stage.style.width = `${vw}px`;
+        stage.style.height = `${vh}px`;
+        stage.style.transform = "none";
+      }
+      stage.classList.toggle("fit-contain", zoomContainMode);
+      document.getElementById("fitModeBtn").textContent = zoomContainMode ? "Tela cheia" : "Ver tudo";
     }
 
-    function openZoom() {
+    function toggleFitMode() {
+      zoomContainMode = !zoomContainMode;
+      fitZoomStage();
+    }
+
+    async function syncZoomImage() {
+      const side = zoomFlipped ? "back" : "front";
+      const rawSrc = renderedUrls[side];
+      if (!rawSrc) return;
+
+      if (!trimmedZoomCache[side]) {
+        trimmedZoomCache[side] = await trimWhiteBorders(rawSrc);
+      }
+      document.getElementById("zoomImg").src = trimmedZoomCache[side] || rawSrc;
+      fitZoomStage();
+    }
+
+    async function openZoom() {
       zoomFlipped = flipped;
-      const src = zoomFlipped ? renderedUrls.back : renderedUrls.front;
-      if (!src) return;
-      syncZoomImage();
+      const side = zoomFlipped ? "back" : "front";
+      if (!renderedUrls[side]) return;
+      zoomContainMode = false;
       document.getElementById("zoomOverlay").classList.add("open");
+      await syncZoomImage();
       keepAwake();
     }
 
-    function flipZoomSide() {
+    async function flipZoomSide() {
       zoomFlipped = !zoomFlipped;
       flipped = zoomFlipped;
       document.getElementById("card3d").classList.toggle("flipped", flipped);
       document.getElementById("sideInfo").textContent = flipped
         ? "Verso · Toque p/ girar · Segure p/ tela cheia"
         : "Frente · Toque p/ girar · Segure p/ tela cheia";
-      syncZoomImage();
+      await syncZoomImage();
     }
 
     function closeZoom() {
       document.getElementById("zoomOverlay").classList.remove("open");
     }
+
+    window.addEventListener("resize", () => {
+      if (document.getElementById("zoomOverlay").classList.contains("open")) fitZoomStage();
+    });
 
     function openSheet() {
       syncAuthUI();
@@ -887,7 +994,7 @@
           : `<div class="empty"><strong>Verso não encontrado no Drive</strong><span>Envie em ⚙️</span></div>`;
 
         if (document.getElementById("zoomOverlay").classList.contains("open")) {
-          syncZoomImage();
+          await syncZoomImage();
         }
 
         setSyncInfo("Online · Somente Drive");
@@ -999,7 +1106,6 @@
       });
     }
 
-    lockScreenOrientationPortrait();
     keepAwake();
     selectOwner(currentOwner);
   </script>
