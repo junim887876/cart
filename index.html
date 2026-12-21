@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Cartão Saúde" />
+  <meta name="theme-color" content="#0a081d" />
+  <title>Cartão Saúde</title>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+
+  <style>
+    :root {
+      --bg: #0a081d;
+      --glass: rgba(255, 255, 255, 0.08);
+      --glass-border: rgba(255, 255, 255, 0.16);
+      --text: #f5f5f7;
+      --muted: rgba(245, 245, 247, 0.62);
+      --accent: #0a84ff;
+      --brightness: 1;
+      --contrast: 1;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+      background:
+        radial-gradient(circle at 20% 10%, rgba(10, 132, 255, 0.22), transparent 40%),
+        radial-gradient(circle at 80% 90%, rgba(94, 92, 230, 0.20), transparent 45%),
+        var(--bg);
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: max(20px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
+      transition: background 0.35s ease;
+    }
+
+    body.boost-mode {
+      background: #ffffff;
+      color: #111;
+    }
+    body.boost-mode .btn {
+      background: rgba(0, 0, 0, 0.06);
+      border-color: rgba(0, 0, 0, 0.12);
+      color: #111;
+    }
+
+    .top-bar {
+      width: 100%;
+      max-width: 440px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 18px;
+      gap: 10px;
+    }
+
+    .segmented {
+      display: flex;
+      background: var(--glass);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-radius: 999px;
+      padding: 4px;
+      flex: 1;
+    }
+
+    .segmented button {
+      flex: 1;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 14px;
+      font-weight: 600;
+      padding: 9px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .segmented button.active {
+      background: rgba(255, 255, 255, 0.94);
+      color: #0a081d;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+    }
+
+    .icon-btn {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      border: 1px solid var(--glass-border);
+      background: var(--glass);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      color: var(--text);
+      font-size: 18px;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+    }
+
+    .stage {
+      width: 100%;
+      max-width: 440px;
+      perspective: 1400px;
+      margin: auto 0;
+    }
+
+    .card-scene {
+      width: 100%;
+      aspect-ratio: 1.586 / 1;
+      position: relative;
+      transform-style: preserve-3d;
+      transition: transform 0.78s cubic-bezier(0.19, 1, 0.22, 1);
+      cursor: pointer;
+    }
+
+    .card-scene.is-flipped {
+      transform: rotateY(180deg);
+    }
+
+    .card-face {
+      position: absolute;
+      inset: 0;
+      border-radius: 20px;
+      overflow: hidden;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      background: linear-gradient(135deg, rgba(255,255,255,0.14), rgba(255,255,255,0.04));
+      border: 1px solid rgba(255,255,255,0.22);
+      box-shadow:
+        0 24px 50px rgba(0, 0, 0, 0.52),
+        inset 0 1px 0 rgba(255, 255, 255, 0.3);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .card-face.back {
+      transform: rotateY(180deg);
+    }
+
+    .card-face img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      image-rendering: -webkit-optimize-contrast;
+      filter: brightness(var(--brightness)) contrast(var(--contrast));
+      transition: filter 0.2s ease;
+    }
+
+    .card-face::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(115deg, rgba(255,255,255,0.22) 0%, transparent 32%, transparent 70%, rgba(255,255,255,0.08) 100%);
+      pointer-events: none;
+    }
+
+    .placeholder {
+      text-align: center;
+      padding: 20px;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    .hint {
+      text-align: center;
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 14px;
+    }
+
+    .controls {
+      width: 100%;
+      max-width: 440px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 20px;
+    }
+
+    .btn {
+      border: 1px solid var(--glass-border);
+      background: var(--glass);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      color: var(--text);
+      padding: 13px 14px;
+      border-radius: 14px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .btn.primary {
+      background: var(--accent);
+      border-color: transparent;
+      color: #fff;
+    }
+
+    .btn.full { grid-column: span 2; }
+
+    .status {
+      width: 100%;
+      max-width: 440px;
+      text-align: center;
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 10px;
+      min-height: 16px;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 4, 15, 0.72);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 50;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+
+    .sheet {
+      width: 100%;
+      max-width: 440px;
+      background: #14122b;
+      border: 1px solid rgba(255,255,255,0.16);
+      border-radius: 24px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .sheet h3 { margin: 0 0 4px; font-size: 18px; }
+    .sheet input[type="email"],
+    .sheet input[type="password"],
+    .sheet input[type="file"] {
+      width: 100%;
+      padding: 12px;
+      border-radius: 12px;
+      border: 1px solid rgba(255,255,255,0.16);
+      background: rgba(255,255,255,0.06);
+      color: #fff;
+      font-size: 14px;
+    }
+    .label-small { font-size: 12px; color: var(--muted); margin-bottom: -6px; }
+  </style>
+</head>
+<body>
+
+  <div class="top-bar">
+    <div class="segmented" role="tablist">
+      <button id="tab-junior" class="active" onclick="selectOwner('junior')">Junior</button>
+      <button id="tab-bruna" onclick="selectOwner('bruna')">Bruna</button>
+    </div>
+    <button class="icon-btn" title="Brilho máximo / Fundo claro" onclick="toggleBoost()">☀️</button>
+    <button class="icon-btn" title="Configurações e Upload" onclick="openModal()">⚙️</button>
+  </div>
+
+  <main class="stage">
+    <div class="card-scene" id="cardScene" onclick="flipCard()">
+      <div class="card-face front" id="cardFront">
+        <div class="placeholder">Toque em ⚙️ para adicionar a<br><strong>Frente</strong> do cartão.</div>
+      </div>
+      <div class="card-face back" id="cardBack">
+        <div class="placeholder">Toque em ⚙️ para adicionar o<br><strong>Verso</strong> do cartão.</div>
+      </div>
+    </div>
+    <div class="hint" id="cardHint">Toque no cartão para girar suavemente</div>
+  </main>
+
+  <section class="controls">
+    <button class="btn" onclick="flipCard()">↻ Virar Cartão</button>
+    <button class="btn" onclick="toggleBoost()" id="boostBtn">☀️ Modo Leitura</button>
+    <button class="btn full" onclick="openModal()">☁️ Adicionar / Sincronizar Fotos</button>
+  </section>
+
+  <div class="status" id="statusText">Pronto para uso offline</div>
+
+  <div class="modal-backdrop" id="modal">
+    <div class="sheet">
+      <h3>Gerenciar Cartão (<span id="modalOwnerLabel">Junior</span>)</h3>
+
+      <div id="authSection">
+        <div class="label-small">Login Supabase (só necessário para subir/baixar do Drive)</div>
+        <input type="email" id="emailInput" placeholder="Seu e-mail" style="margin-top:6px" autocomplete="username" />
+        <input type="password" id="passwordInput" placeholder="Sua senha" style="margin-top:8px" autocomplete="current-password" />
+        <button class="btn primary" style="width:100%;margin-top:10px" onclick="signInSupabase()">Entrar no Supabase</button>
+      </div>
+
+      <div id="uploadSection" style="display:none; flex-direction:column; gap:10px;">
+        <button class="btn" onclick="connectGoogleDrive()">🔗 Autorizar Google Drive (<span id="driveOwnerLabel">Junior</span>)</button>
+        <div class="label-small">1. Foto da Frente (alta qualidade)</div>
+        <input type="file" id="frontFile" accept="image/*" />
+        <div class="label-small">2. Foto do Verso (alta qualidade)</div>
+        <input type="file" id="backFile" accept="image/*" />
+        <button class="btn primary" onclick="saveAndUploadCard()">💾 Salvar Local + Enviar pro Drive/Supabase</button>
+        <button class="btn" onclick="syncFromCloud()">⬇️ Baixar do Drive/Supabase</button>
+        <button class="btn" onclick="signOutSupabase()">Sair da conta Supabase</button>
+      </div>
+
+      <button class="btn" onclick="closeModal()">Fechar</button>
+    </div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = "https://vwpsaxxavtwpafiieefu.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_QK45AKOFo6frgU55iYD-Zw_vUL8Dkz4";
+
+    const GOOGLE_CLIENT_IDS = {
+      junior: "391142647284-cvks7pfqkm697q9fgt4ja1imbrue3p16.apps.googleusercontent.com",
+      bruna: "391142647284-0nv8ptd18qk3tn80dafb0u58pm3i7hc1.apps.googleusercontent.com"
+    };
+    const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
+
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    const driveTokens = { junior: null, bruna: null };
+    const tokenClients = { junior: null, bruna: null };
+
+    const params = new URLSearchParams(window.location.search);
+    const queryOwner = (params.get("c") || "").toLowerCase();
+    const initialOwner = (queryOwner === "junior" || queryOwner === "bruna")
+      ? queryOwner
+      : (localStorage.getItem("selected_owner") === "bruna" ? "bruna" : "junior");
+
+    let currentOwner = initialOwner;
+    let boostActive = false;
+
+    const DB_NAME = "HealthCardsDB";
+    const STORE = "images";
+
+    function openDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(DB_NAME, 1);
+        req.onupgradeneeded = () => req.result.createObjectStore(STORE);
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function idbSet(key, val) {
+      const db = await openDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE, "readwrite");
+        tx.objectStore(STORE).put(val, key);
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    async function idbGet(key) {
+      const db = await openDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE, "readonly");
+        const req = tx.objectStore(STORE).get(key);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function setStatus(msg) {
+      document.getElementById("statusText").textContent = msg;
+    }
+
+    function ownerLabel(owner) {
+      return owner === "bruna" ? "Bruna" : "Junior";
+    }
+
+    async function selectOwner(owner) {
+      currentOwner = owner === "bruna" ? "bruna" : "junior";
+      localStorage.setItem("selected_owner", currentOwner);
+
+      document.getElementById("tab-junior").classList.toggle("active", currentOwner === "junior");
+      document.getElementById("tab-bruna").classList.toggle("active", currentOwner === "bruna");
+      document.getElementById("modalOwnerLabel").textContent = ownerLabel(currentOwner);
+      document.getElementById("driveOwnerLabel").textContent = ownerLabel(currentOwner);
+      document.getElementById("cardScene").classList.remove("is-flipped");
+
+      await renderCardFromLocal(currentOwner);
+    }
+
+    async function renderCardFromLocal(owner) {
+      const frontData = await idbGet(`${owner}_front`);
+      const backData = await idbGet(`${owner}_back`);
+
+      const frontEl = document.getElementById("cardFront");
+      const backEl = document.getElementById("cardBack");
+
+      frontEl.innerHTML = frontData
+        ? `<img src="${frontData}" alt="Frente ${ownerLabel(owner)}" />`
+        : `<div class="placeholder">Toque em ⚙️ para adicionar a<br><strong>Frente</strong> do cartão (${ownerLabel(owner)}).</div>`;
+
+      backEl.innerHTML = backData
+        ? `<img src="${backData}" alt="Verso ${ownerLabel(owner)}" />`
+        : `<div class="placeholder">Toque em ⚙️ para adicionar o<br><strong>Verso</strong> do cartão (${ownerLabel(owner)}).</div>`;
+
+      setStatus(frontData || backData
+        ? `Cartão ${ownerLabel(owner)} carregado offline`
+        : `Sem cache local para ${ownerLabel(owner)}`);
+    }
+
+    function flipCard() {
+      const scene = document.getElementById("cardScene");
+      scene.classList.toggle("is-flipped");
+      if (navigator.vibrate) navigator.vibrate(12);
+    }
+
+    function toggleBoost() {
+      boostActive = !boostActive;
+      document.body.classList.toggle("boost-mode", boostActive);
+      document.documentElement.style.setProperty("--brightness", boostActive ? "1.18" : "1");
+      document.documentElement.style.setProperty("--contrast", boostActive ? "1.12" : "1");
+      document.getElementById("boostBtn").textContent = boostActive ? "🌙 Modo Normal" : "☀️ Modo Leitura";
+    }
+
+    function openModal() {
+      document.getElementById("modal").classList.add("open");
+      checkSession();
+    }
+
+    function closeModal() {
+      document.getElementById("modal").classList.remove("open");
+    }
+
+    async function checkSession() {
+      const { data } = await sb.auth.getSession();
+      const logged = !!data.session;
+      document.getElementById("authSection").style.display = logged ? "none" : "block";
+      document.getElementById("uploadSection").style.display = logged ? "flex" : "none";
+    }
+
+    async function signInSupabase() {
+      const email = document.getElementById("emailInput").value.trim();
+      const password = document.getElementById("passwordInput").value;
+      const { error } = await sb.auth.signInWithPassword({ email, password });
+      if (error) return setStatus("Erro login: " + error.message);
+      document.getElementById("passwordInput").value = "";
+      setStatus("Supabase conectado!");
+      checkSession();
+    }
+
+    async function signOutSupabase() {
+      await sb.auth.signOut();
+      driveTokens.junior = null;
+      driveTokens.bruna = null;
+      setStatus("Sessão encerrada.");
+      checkSession();
+    }
+
+    function connectGoogleDrive() {
+      if (!window.google || !google.accounts || !google.accounts.oauth2) {
+        return setStatus("Aguarde o script do Google carregar e tente de novo.");
+      }
+      const owner = currentOwner;
+      if (!tokenClients[owner]) {
+        tokenClients[owner] = google.accounts.oauth2.initTokenClient({
+          client_id: GOOGLE_CLIENT_IDS[owner],
+          scope: DRIVE_SCOPE,
+          callback: (resp) => {
+            if (resp.error) return setStatus(`Erro Drive (${ownerLabel(owner)}): ` + resp.error);
+            driveTokens[owner] = resp.access_token;
+            setStatus(`Google Drive autorizado para ${ownerLabel(owner)}!`);
+          }
+        });
+      }
+      tokenClients[owner].requestAccessToken();
+    }
+
+    function fileToDataURL(blob) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(blob);
+      });
+    }
+
+    async function uploadToDrive(file, fileName, token) {
+      const metadata = { name: fileName, mimeType: file.type };
+      const form = new FormData();
+      form.append("metadata", new Blob([JSON.stringify(metadata)], { type: "application/json" }));
+      form.append("file", file);
+
+      const res = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+        body: form
+      });
+      if (!res.ok) throw new Error("Falha no upload para o Google Drive");
+      const json = await res.json();
+      return json.id;
+    }
+
+    async function downloadFromDrive(fileId, token) {
+      const res = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (!res.ok) throw new Error("Falha ao baixar imagem do Drive");
+      const blob = await res.blob();
+      return fileToDataURL(blob);
+    }
+
+    async function saveAndUploadCard() {
+      const frontFile = document.getElementById("frontFile").files[0];
+      const backFile = document.getElementById("backFile").files[0];
+      if (!frontFile && !backFile) return setStatus("Selecione pelo menos uma foto.");
+
+      const token = driveTokens[currentOwner];
+
+      try {
+        setStatus("Salvando em qualidade extrema...");
+        let frontId = null;
+        let backId = null;
+
+        if (frontFile) {
+          const dataUrl = await fileToDataURL(frontFile);
+          await idbSet(`${currentOwner}_front`, dataUrl);
+          if (token) frontId = await uploadToDrive(frontFile, `cartao_${currentOwner}_frente_${Date.now()}`, token);
+        }
+        if (backFile) {
+          const dataUrl = await fileToDataURL(backFile);
+          await idbSet(`${currentOwner}_back`, dataUrl);
+          if (token) backId = await uploadToDrive(backFile, `cartao_${currentOwner}_verso_${Date.now()}`, token);
+        }
+
+        if (frontId || backId) {
+          const payload = { updated_at: new Date().toISOString() };
+          if (frontId) payload.front_drive_file_id = frontId;
+          if (backId) payload.back_drive_file_id = backId;
+          const { error } = await sb.from("health_cards").update(payload).eq("owner_key", currentOwner);
+          if (error) throw error;
+        }
+
+        document.getElementById("frontFile").value = "";
+        document.getElementById("backFile").value = "";
+        await renderCardFromLocal(currentOwner);
+        setStatus("Salvo offline" + (token ? " e sincronizado na nuvem!" : " (autorize o Drive para backup)."));
+        closeModal();
+      } catch (err) {
+        setStatus("Erro: " + err.message);
+      }
+    }
+
+    async function syncFromCloud() {
+      const token = driveTokens[currentOwner];
+      if (!token) return setStatus(`Autorize o Google Drive de ${ownerLabel(currentOwner)} primeiro.`);
+
+      try {
+        setStatus("Baixando do Supabase + Drive...");
+        const { data, error } = await sb
+          .from("health_cards")
+          .select("*")
+          .eq("owner_key", currentOwner)
+          .single();
+        if (error) throw error;
+
+        if (data.front_drive_file_id) {
+          const frontUrl = await downloadFromDrive(data.front_drive_file_id, token);
+          await idbSet(`${currentOwner}_front`, frontUrl);
+        }
+        if (data.back_drive_file_id) {
+          const backUrl = await downloadFromDrive(data.back_drive_file_id, token);
+          await idbSet(`${currentOwner}_back`, backUrl);
+        }
+
+        await renderCardFromLocal(currentOwner);
+        setStatus("Sincronizado em máxima qualidade!");
+        closeModal();
+      } catch (err) {
+        setStatus("Erro sync: " + err.message);
+      }
+    }
+
+    selectOwner(currentOwner);
+  </script>
+</body>
+</html>
