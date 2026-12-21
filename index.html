@@ -192,7 +192,6 @@
       cursor: pointer;
     }
 
-    /* Gate inicial de login Google Drive */
     .gate {
       position: fixed;
       inset: 0;
@@ -330,11 +329,10 @@
   </style>
 </head>
 <body>
-  <!-- Gate de login Google Drive ao entrar -->
   <section class="gate open" id="loginGate">
     <div class="gate-card">
       <h2>Carteira Saúde</h2>
-      <p id="gateSubtitle">Entre com o Google Drive para acessar e sincronizar a pasta <strong>Carteira Saude</strong>.</p>
+      <p id="gateSubtitle">Entre com o Google Drive para acessar a pasta <strong>Carteira Saude</strong>.</p>
       <div class="segmented">
         <button id="gate-junior" class="active" onclick="selectOwner('junior')">Junior</button>
         <button id="gate-bruna" onclick="selectOwner('bruna')">Bruna</button>
@@ -401,11 +399,11 @@
 
       <div id="updateBox" class="update-box">
         <label class="file-label">
-          Frente (salva e envia automático)
+          Frente (salva local + envia ao Drive)
           <input type="file" accept="image/*" onchange="onPickImage('front', this)" />
         </label>
         <label class="file-label">
-          Verso (salva e envia automático)
+          Verso (salva local + envia ao Drive)
           <input type="file" accept="image/*" onchange="onPickImage('back', this)" />
         </label>
       </div>
@@ -434,7 +432,8 @@
       : (localStorage.getItem("wallet_owner") === "bruna" ? "bruna" : "junior");
 
     let flipped = false;
-    let cachedUrls = { front: null, back: null };
+    let activeDriveObjectUrls = { front: null, back: null };
+    let renderedUrls = { front: null, back: null };
 
     const DB_NAME = "WalletHealthDB";
     const STORE_NAME = "cards";
@@ -448,17 +447,17 @@
       });
     }
 
-    async function saveLocal(key, val) {
+    async function saveLocalBlob(key, blob) {
       const db = await openDB();
       return new Promise((resolve, reject) => {
         const tx = db.transaction(STORE_NAME, "readwrite");
-        tx.objectStore(STORE_NAME).put(val, key);
+        tx.objectStore(STORE_NAME).put(blob, key);
         tx.oncomplete = resolve;
         tx.onerror = () => reject(tx.error);
       });
     }
 
-    async function loadLocal(key) {
+    async function loadLocalBlob(key) {
       const db = await openDB();
       return new Promise((resolve, reject) => {
         const tx = db.transaction(STORE_NAME, "readonly");
@@ -474,7 +473,9 @@
     }
 
     function setMeta(owner, patch) {
-      localStorage.setItem(`wallet_meta_${owner}`, JSON.stringify({ ...getMeta(owner), ...patch }));
+      const next = { ...getMeta(owner), ...patch };
+      localStorage.setItem(`wallet_meta_${owner}`, JSON.stringify(next));
+      return next;
     }
 
     function labelOwner(owner) { return owner === "bruna" ? "Bruna" : "Junior"; }
@@ -484,8 +485,21 @@
       return Boolean(s.token && Date.now() < s.expiresAt - 15000);
     }
 
+    function isOnlineWithDrive(owner) {
+      return navigator.onLine && hasToken(owner);
+    }
+
     function setSyncInfo(txt) { document.getElementById("syncInfo").textContent = txt; }
     function setGateStatus(txt) { document.getElementById("gateStatus").textContent = txt; }
+
+    function revokeDriveObjectUrls() {
+      for (const side of ["front", "back"]) {
+        if (activeDriveObjectUrls[side]) {
+          URL.revokeObjectURL(activeDriveObjectUrls[side]);
+          activeDriveObjectUrls[side] = null;
+        }
+      }
+    }
 
     function syncAuthUI() {
       const ok = hasToken(currentOwner);
@@ -497,14 +511,17 @@
       }
     }
 
-    function enterOfflineOnly() {
+    async function enterOfflineOnly() {
       document.getElementById("loginGate").classList.remove("open");
-      setSyncInfo("Modo offline (sem Drive)");
+      setMeta(currentOwner, { sourceMode: "local" });
+      await renderFromLocalStorage();
+      setSyncInfo("Offline · Local");
     }
 
     async function selectOwner(owner) {
       currentOwner = owner === "bruna" ? "bruna" : "junior";
       localStorage.setItem("wallet_owner", currentOwner);
+      setMeta(currentOwner, { selectedOwner: currentOwner, lastOpenedAt: new Date().toISOString() });
 
       for (const id of ["tab-junior", "gate-junior"]) {
         document.getElementById(id).classList.toggle("active", currentOwner === "junior");
@@ -523,26 +540,36 @@
       document.getElementById("sideInfo").textContent = "Frente · Toque no cartão para girar";
 
       syncAuthUI();
-      await renderCards();
+
+      if (isOnlineWithDrive(currentOwner)) {
+        await fetchDriveOnlyAndRender(currentOwner);
+      } else {
+        await renderFromLocalStorage();
+      }
     }
 
-    async function renderCards() {
-      const front = await loadLocal(`${currentOwner}_front`);
-      const back = await loadLocal(`${currentOwner}_back`);
-      cachedUrls = { front, back };
+    async function renderFromLocalStorage() {
+      revokeDriveObjectUrls();
+      const frontBlob = await loadLocalBlob(`${currentOwner}_front`);
+      const backBlob = await loadLocalBlob(`${currentOwner}_back`);
+      const hasAny = Boolean(frontBlob || backBlob);
+      document.getElementById("offlineEnterBtn").style.display = hasAny ? "block" : "none";
 
-      const hasAnyCache = Boolean(front || back);
-      document.getElementById("offlineEnterBtn").style.display = hasAnyCache ? "block" : "none";
+      const frontUrl = frontBlob ? URL.createObjectURL(frontBlob) : null;
+      const backUrl = backBlob ? URL.createObjectURL(backBlob) : null;
 
-      document.getElementById("frontFace").innerHTML = front
-        ? `<img src="${front}" alt="Frente ${labelOwner(currentOwner)}" />`
-        : `<div class="empty"><strong>Frente não enviada</strong><span>Toque em ⚙️ para atualizar</span></div>`;
+      activeDriveObjectUrls = { front: frontUrl, back: backUrl };
+      renderedUrls = { front: frontUrl, back: backUrl };
 
-      document.getElementById("backFace").innerHTML = back
-        ? `<img src="${back}" alt="Verso ${labelOwner(currentOwner)}" />`
-        : `<div class="empty"><strong>Verso não enviado</strong><span>Toque em ⚙️ para atualizar</span></div>`;
+      document.getElementById("frontFace").innerHTML = frontUrl
+        ? `<img src="${frontUrl}" alt="Frente ${labelOwner(currentOwner)}" />`
+        : `<div class="empty"><strong>Frente não salva</strong><span>Entre no Drive ou toque em ⚙️</span></div>`;
 
-      setSyncInfo(hasAnyCache ? "Offline pronto" : "Sem cache local");
+      document.getElementById("backFace").innerHTML = backUrl
+        ? `<img src="${backUrl}" alt="Verso ${labelOwner(currentOwner)}" />`
+        : `<div class="empty"><strong>Verso não salvo</strong><span>Entre no Drive ou toque em ⚙️</span></div>`;
+
+      setSyncInfo(hasAny ? "Offline · Local" : "Sem cache local");
     }
 
     function flipCard() {
@@ -555,7 +582,7 @@
     }
 
     function openZoom() {
-      const src = flipped ? cachedUrls.back : cachedUrls.front;
+      const src = flipped ? renderedUrls.back : renderedUrls.front;
       if (!src) return;
       document.getElementById("zoomImg").src = src;
       document.getElementById("zoomOverlay").classList.add("open");
@@ -611,16 +638,42 @@
             syncAuthUI();
             if (fromGate) document.getElementById("loginGate").classList.remove("open");
             setGateStatus("");
-            setSyncInfo("Drive conectado · Sincronizando…");
-            await autoSync(owner);
+            await fetchDriveOnlyAndRender(owner);
           }
         });
       }
       s.client.requestAccessToken({ prompt: "" });
     }
 
-    function logoutDrive() {
-      const s = sessions[currentOwner];
+    async function persistCurrentDriveToLocal(owner) {
+      const token = sessions[owner].token;
+      if (!token) return;
+      for (const side of ["front", "back"]) {
+        const fileId = await findDriveFile(owner, side, token);
+        if (!fileId) continue;
+        const blob = await downloadDriveBlob(fileId, token);
+        if (blob) {
+          await saveLocalBlob(`${owner}_${side}`, blob);
+          setMeta(owner, {
+            [side === "front" ? "frontFileId" : "backFileId"]: fileId,
+            savedLocalOnLogoutAt: new Date().toISOString(),
+            sourceMode: "local"
+          });
+        }
+      }
+    }
+
+    async function logoutDrive() {
+      const owner = currentOwner;
+      const s = sessions[owner];
+
+      if (navigator.onLine && hasToken(owner)) {
+        setSyncInfo("Salvando para local antes de sair…");
+        try {
+          await persistCurrentDriveToLocal(owner);
+        } catch {}
+      }
+
       if (s.token && window.google?.accounts?.oauth2) {
         google.accounts.oauth2.revoke(s.token, () => {});
       }
@@ -628,7 +681,8 @@
       s.email = null;
       s.expiresAt = 0;
       syncAuthUI();
-      setSyncInfo("Drive desconectado");
+      await renderFromLocalStorage();
+      setSyncInfo("Salvo local · Offline pronto");
       document.getElementById("loginGate").classList.add("open");
     }
 
@@ -666,13 +720,82 @@
       return created.id;
     }
 
-    function readDataURL(blob) {
-      return new Promise((resolve, reject) => {
-        const r = new FileReader();
-        r.onload = () => resolve(r.result);
-        r.onerror = reject;
-        r.readAsDataURL(blob);
+    async function findDriveFile(owner, side, token) {
+      const name = `cartao_${owner}_${side}.jpg`;
+      const meta = getMeta(owner);
+      if (meta.folderId) {
+        const qFolder = encodeURIComponent(`'${meta.folderId}' in parents and name = '${name}' and trashed = false`);
+        const resFolder = await fetch(
+          `https://www.googleapis.com/drive/v3/files?q=${qFolder}&fields=files(id,modifiedTime)&orderBy=modifiedTime%20desc&pageSize=1`,
+          { headers: { Authorization: `Bearer ${token}` } }
+        );
+        if (resFolder.ok) {
+          const data = await resFolder.json();
+          if (data.files?.[0]?.id) return data.files[0].id;
+        }
+      }
+      const qAny = encodeURIComponent(`name = '${name}' and trashed = false`);
+      const resAny = await fetch(
+        `https://www.googleapis.com/drive/v3/files?q=${qAny}&fields=files(id,modifiedTime)&orderBy=modifiedTime%20desc&pageSize=1`,
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      if (!resAny.ok) return null;
+      const dataAny = await resAny.json();
+      return dataAny.files?.[0]?.id || null;
+    }
+
+    async function downloadDriveBlob(fileId, token) {
+      const res = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, {
+        headers: { Authorization: `Bearer ${token}` }
       });
+      if (!res.ok) return null;
+      return res.blob();
+    }
+
+    // Online + logado: usa exclusivamente o Drive para exibir (sem cair em cache local como fonte)
+    async function fetchDriveOnlyAndRender(owner) {
+      if (!isOnlineWithDrive(owner)) {
+        await renderFromLocalStorage();
+        return;
+      }
+
+      setSyncInfo("Puxando do Drive…");
+      const token = sessions[owner].token;
+      const nextObjectUrls = { front: null, back: null };
+      const nextIds = {};
+
+      try {
+        for (const side of ["front", "back"]) {
+          const fileId = await findDriveFile(owner, side, token);
+          if (!fileId) continue;
+          const blob = await downloadDriveBlob(fileId, token);
+          if (!blob) continue;
+          nextObjectUrls[side] = URL.createObjectURL(blob);
+          nextIds[side === "front" ? "frontFileId" : "backFileId"] = fileId;
+        }
+
+        revokeDriveObjectUrls();
+        activeDriveObjectUrls = nextObjectUrls;
+        renderedUrls = nextObjectUrls;
+
+        setMeta(owner, {
+          ...nextIds,
+          lastDriveSyncAt: new Date().toISOString(),
+          sourceMode: "drive"
+        });
+
+        document.getElementById("frontFace").innerHTML = nextObjectUrls.front
+          ? `<img src="${nextObjectUrls.front}" alt="Frente ${labelOwner(owner)}" />`
+          : `<div class="empty"><strong>Frente não encontrada no Drive</strong><span>Envie em ⚙️</span></div>`;
+
+        document.getElementById("backFace").innerHTML = nextObjectUrls.back
+          ? `<img src="${nextObjectUrls.back}" alt="Verso ${labelOwner(owner)}" />`
+          : `<div class="empty"><strong>Verso não encontrado no Drive</strong><span>Envie em ⚙️</span></div>`;
+
+        setSyncInfo("Online · Somente Drive");
+      } catch (err) {
+        setSyncInfo(err.message || "Falha ao ler Drive");
+      }
     }
 
     async function upsertDrive(file, side, owner, token) {
@@ -707,62 +830,15 @@
         setMeta(owner, { [field]: null });
         res = await send(null);
       }
-
       if (!res.ok) {
-        const errText = await res.text().catch(() => "");
-        const err = new Error(`Drive ${res.status}: ${errText.slice(0, 120) || "falha"}`);
+        const txt = await res.text().catch(() => "");
+        const err = new Error(`Drive ${res.status}: ${txt.slice(0, 120) || "falha"}`);
         err.status = res.status;
         throw err;
       }
 
       const json = await res.json();
       setMeta(owner, { [field]: json.id, updatedAt: new Date().toISOString() });
-    }
-
-    async function findDriveId(owner, side, token) {
-      const folderId = await getOrCreateFolder(owner, token);
-      const name = `cartao_${owner}_${side}.jpg`;
-      const q = encodeURIComponent(`'${folderId}' in parents and name = '${name}' and trashed = false`);
-      const res = await fetch(
-        `https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id)&pageSize=1`,
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
-      if (!res.ok) return null;
-      const data = await res.json();
-      return data.files?.[0]?.id || null;
-    }
-
-    async function downloadDrive(fileId, token) {
-      const res = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      if (!res.ok) return null;
-      return readDataURL(await res.blob());
-    }
-
-    async function autoSync(owner) {
-      if (!hasToken(owner)) return;
-      const token = sessions[owner].token;
-      const meta = getMeta(owner);
-      let changed = false;
-
-      for (const side of ["front", "back"]) {
-        const field = side === "front" ? "frontFileId" : "backFileId";
-        const fileId = meta[field] || await findDriveId(owner, side, token);
-        if (fileId) {
-          const url = await downloadDrive(fileId, token);
-          if (url) {
-            await saveLocal(`${owner}_${side}`, url);
-            setMeta(owner, { [field]: fileId });
-            changed = true;
-          }
-        }
-      }
-
-      if (owner === currentOwner) {
-        await renderCards();
-        setSyncInfo(changed ? "Sincronizado · Carteira Saude" : "Drive conectado");
-      }
     }
 
     async function onPickImage(side, input) {
@@ -772,23 +848,28 @@
 
       try {
         setSyncInfo("Salvando local…");
-        const dataUrl = await readDataURL(file);
-        await saveLocal(`${owner}_${side}`, dataUrl);
-        await renderCards();
+        await saveLocalBlob(`${owner}_${side}`, file);
+        setMeta(owner, {
+          [`${side}SavedAt`]: new Date().toISOString(),
+          sourceMode: isOnlineWithDrive(owner) ? "drive" : "local"
+        });
 
-        if (!hasToken(owner)) {
-          setSyncInfo("Salvo local · Entre no Drive em ⚙️");
+        if (!isOnlineWithDrive(owner)) {
+          await renderFromLocalStorage();
+          setSyncInfo("Salvo local · Offline");
           return;
         }
 
         setSyncInfo("Enviando p/ Carteira Saude…");
         await upsertDrive(file, side, owner, sessions[owner].token);
+        await fetchDriveOnlyAndRender(owner);
         setSyncInfo("Salvo local + Drive ✓");
       } catch (err) {
         if (err.status === 401) {
           sessions[owner].token = null;
           syncAuthUI();
-          setSyncInfo("Sessão expirada · Entre de novo");
+          await renderFromLocalStorage();
+          setSyncInfo("Sessão expirada · Local");
           return;
         }
         setSyncInfo(err.message || "Falha no Drive");
@@ -796,6 +877,14 @@
         input.value = "";
       }
     }
+
+    window.addEventListener("offline", () => {
+      renderFromLocalStorage();
+    });
+
+    window.addEventListener("online", () => {
+      if (hasToken(currentOwner)) fetchDriveOnlyAndRender(currentOwner);
+    });
 
     async function keepAwake() {
       try {
