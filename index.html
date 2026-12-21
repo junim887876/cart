@@ -7,7 +7,10 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Carteira" />
   <meta name="theme-color" content="#0a081d" />
-  <title>Carteira Saúde</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./hj.jpeg" />
+  <link rel="icon" type="image/jpeg" href="./hj.jpeg" />
+  <title>Cart</title>
 
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 
@@ -120,6 +123,7 @@
       transition: transform 0.72s cubic-bezier(0.2, 0.9, 0.25, 1);
       will-change: transform;
       cursor: pointer;
+      touch-action: manipulation;
     }
 
     .card-3d.flipped { transform: rotateY(180deg); }
@@ -218,42 +222,71 @@
       backdrop-filter: blur(20px);
     }
 
+    .gate-logo {
+      width: 68px;
+      height: 68px;
+      border-radius: 18px;
+      object-fit: cover;
+      margin: 0 auto;
+      border: 1px solid var(--border);
+      box-shadow: 0 12px 26px rgba(0, 0, 0, 0.45);
+    }
+
     .gate-card h2 { margin: 0; font-size: 20px; }
     .gate-card p { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.45; }
 
+    /* Overlay vertical de tela cheia com brilho alto */
     .zoom-overlay {
       position: fixed;
       inset: 0;
-      background: #050508;
+      background: #ffffff;
       display: none;
       align-items: center;
       justify-content: center;
-      z-index: 80;
-      padding: 16px;
+      z-index: 95;
+      overflow: hidden;
     }
     .zoom-overlay.open { display: flex; }
 
-    .zoom-box {
-      width: min(94vw, 920px);
-      aspect-ratio: 1.586 / 1;
-      border-radius: 18px;
-      overflow: hidden;
+    .zoom-rotated {
+      position: relative;
+      width: 100dvh;
+      height: 100vw;
+      transform: rotate(90deg);
+      transform-origin: center center;
+      display: flex;
+      align-items: center;
+      justify-content: center;
       background: #ffffff;
     }
-    .zoom-box img { width: 100%; height: 100%; object-fit: contain; filter: brightness(1.24) contrast(1.18); }
 
-    .zoom-close {
+    .zoom-rotated img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      filter: brightness(1.34) contrast(1.24) saturate(1.08);
+      display: block;
+    }
+
+    .zoom-controls {
       position: fixed;
-      top: max(16px, env(safe-area-inset-top));
-      right: 16px;
+      top: max(14px, env(safe-area-inset-top));
+      right: 14px;
+      z-index: 100;
+      display: flex;
+      gap: 8px;
+    }
+
+    .zoom-btn {
       border: 0;
       border-radius: 999px;
-      background: rgba(255, 255, 255, 0.18);
-      color: #fff;
+      background: rgba(10, 8, 29, 0.78);
+      color: #ffffff;
       font-size: 13px;
       font-weight: 600;
       padding: 10px 14px;
       cursor: pointer;
+      backdrop-filter: blur(10px);
     }
 
     .backdrop {
@@ -331,6 +364,7 @@
 <body>
   <section class="gate open" id="loginGate">
     <div class="gate-card">
+      <img src="./hj.jpeg" alt="Logo Carteira Saúde" class="gate-logo" />
       <h2>Carteira Saúde</h2>
       <p id="gateSubtitle">Entre com o Google Drive para acessar a pasta <strong>Carteira Saude</strong>.</p>
       <div class="segmented">
@@ -349,13 +383,20 @@
         <button id="tab-junior" class="active" onclick="selectOwner('junior')">Junior</button>
         <button id="tab-bruna" onclick="selectOwner('bruna')">Bruna</button>
       </div>
-      <button class="icon-btn" title="Ampliar para leitura" onclick="openZoom()">⤢</button>
+      <button class="icon-btn" title="Ampliar na vertical" onclick="openZoom()">⤢</button>
       <button class="icon-btn" title="Gerenciar" onclick="openSheet()">⚙️</button>
     </header>
 
     <main class="stage-wrap">
       <div class="card-shadow">
-        <div class="card-3d" id="card3d" onclick="flipCard()">
+        <div
+          class="card-3d"
+          id="card3d"
+          onpointerdown="handleCardPointerDown(event)"
+          onpointerup="handleCardPointerUp()"
+          onpointercancel="cancelHoldTimer()"
+          onpointerleave="cancelHoldTimer()"
+        >
           <div class="face front" id="frontFace">
             <div class="empty">Carregando frente…</div>
           </div>
@@ -366,7 +407,7 @@
       </div>
 
       <div class="meta-strip">
-        <span id="sideInfo">Frente · Toque no cartão para girar</span>
+        <span id="sideInfo">Frente · Toque p/ girar · Segure p/ tela cheia</span>
         <span id="syncInfo">Offline pronto</span>
       </div>
     </main>
@@ -378,9 +419,12 @@
   </div>
 
   <div class="zoom-overlay" id="zoomOverlay" onclick="closeZoom()">
-    <button class="zoom-close" onclick="closeZoom()">Fechar</button>
-    <div class="zoom-box" onclick="event.stopPropagation()">
-      <img id="zoomImg" alt="Cartão ampliado" />
+    <div class="zoom-controls" onclick="event.stopPropagation()">
+      <button class="zoom-btn" onclick="flipZoomSide()">↻ Virar</button>
+      <button class="zoom-btn" onclick="closeZoom()">Fechar</button>
+    </div>
+    <div class="zoom-rotated" onclick="event.stopPropagation(); flipZoomSide();">
+      <img id="zoomImg" alt="Cartão ampliado na vertical" />
     </div>
   </div>
 
@@ -432,8 +476,12 @@
       : (localStorage.getItem("wallet_owner") === "bruna" ? "bruna" : "junior");
 
     let flipped = false;
+    let zoomFlipped = false;
     let activeDriveObjectUrls = { front: null, back: null };
     let renderedUrls = { front: null, back: null };
+    let holdTimer = null;
+    let holdTriggered = false;
+    let wakeLockSentinel = null;
 
     const DB_NAME = "WalletHealthDB";
     const STORE_NAME = "cards";
@@ -485,10 +533,7 @@
       return Boolean(s.token && Date.now() < s.expiresAt - 15000);
     }
 
-    function isOnlineWithDrive(owner) {
-      return navigator.onLine && hasToken(owner);
-    }
-
+    function isOnlineWithDrive(owner) { return navigator.onLine && hasToken(owner); }
     function setSyncInfo(txt) { document.getElementById("syncInfo").textContent = txt; }
     function setGateStatus(txt) { document.getElementById("gateStatus").textContent = txt; }
 
@@ -537,7 +582,7 @@
 
       flipped = false;
       document.getElementById("card3d").classList.remove("flipped");
-      document.getElementById("sideInfo").textContent = "Frente · Toque no cartão para girar";
+      document.getElementById("sideInfo").textContent = "Frente · Toque p/ girar · Segure p/ tela cheia";
 
       syncAuthUI();
 
@@ -576,19 +621,71 @@
       flipped = !flipped;
       document.getElementById("card3d").classList.toggle("flipped", flipped);
       document.getElementById("sideInfo").textContent = flipped
-        ? "Verso · Toque no cartão para girar"
-        : "Frente · Toque no cartão para girar";
+        ? "Verso · Toque p/ girar · Segure p/ tela cheia"
+        : "Frente · Toque p/ girar · Segure p/ tela cheia";
       if (navigator.vibrate) navigator.vibrate(10);
     }
 
-    function openZoom() {
-      const src = flipped ? renderedUrls.back : renderedUrls.front;
-      if (!src) return;
-      document.getElementById("zoomImg").src = src;
-      document.getElementById("zoomOverlay").classList.add("open");
+    function handleCardPointerDown(event) {
+      if (event.pointerType === "mouse" && event.button !== 0) return;
+      holdTriggered = false;
+      cancelHoldTimer();
+      holdTimer = setTimeout(() => {
+        holdTriggered = true;
+        if (navigator.vibrate) navigator.vibrate(25);
+        openZoom();
+      }, 380);
     }
 
-    function closeZoom() { document.getElementById("zoomOverlay").classList.remove("open"); }
+    function handleCardPointerUp() {
+      const wasHold = holdTriggered;
+      cancelHoldTimer();
+      if (!wasHold) flipCard();
+    }
+
+    function cancelHoldTimer() {
+      if (holdTimer) {
+        clearTimeout(holdTimer);
+        holdTimer = null;
+      }
+    }
+
+    function syncZoomImage() {
+      const src = zoomFlipped ? renderedUrls.back : renderedUrls.front;
+      if (!src) return;
+      document.getElementById("zoomImg").src = src;
+    }
+
+    async function lockScreenOrientationPortrait() {
+      try {
+        if (screen.orientation && screen.orientation.lock) {
+          await screen.orientation.lock("portrait");
+        }
+      } catch {}
+    }
+
+    function openZoom() {
+      zoomFlipped = flipped;
+      const src = zoomFlipped ? renderedUrls.back : renderedUrls.front;
+      if (!src) return;
+      syncZoomImage();
+      document.getElementById("zoomOverlay").classList.add("open");
+      keepAwake();
+    }
+
+    function flipZoomSide() {
+      zoomFlipped = !zoomFlipped;
+      flipped = zoomFlipped;
+      document.getElementById("card3d").classList.toggle("flipped", flipped);
+      document.getElementById("sideInfo").textContent = flipped
+        ? "Verso · Toque p/ girar · Segure p/ tela cheia"
+        : "Frente · Toque p/ girar · Segure p/ tela cheia";
+      syncZoomImage();
+    }
+
+    function closeZoom() {
+      document.getElementById("zoomOverlay").classList.remove("open");
+    }
 
     function openSheet() {
       syncAuthUI();
@@ -669,9 +766,7 @@
 
       if (navigator.onLine && hasToken(owner)) {
         setSyncInfo("Salvando para local antes de sair…");
-        try {
-          await persistCurrentDriveToLocal(owner);
-        } catch {}
+        try { await persistCurrentDriveToLocal(owner); } catch {}
       }
 
       if (s.token && window.google?.accounts?.oauth2) {
@@ -752,7 +847,6 @@
       return res.blob();
     }
 
-    // Online + logado: usa exclusivamente o Drive para exibir (sem cair em cache local como fonte)
     async function fetchDriveOnlyAndRender(owner) {
       if (!isOnlineWithDrive(owner)) {
         await renderFromLocalStorage();
@@ -791,6 +885,10 @@
         document.getElementById("backFace").innerHTML = nextObjectUrls.back
           ? `<img src="${nextObjectUrls.back}" alt="Verso ${labelOwner(owner)}" />`
           : `<div class="empty"><strong>Verso não encontrado no Drive</strong><span>Envie em ⚙️</span></div>`;
+
+        if (document.getElementById("zoomOverlay").classList.contains("open")) {
+          syncZoomImage();
+        }
 
         setSyncInfo("Online · Somente Drive");
       } catch (err) {
@@ -878,10 +976,7 @@
       }
     }
 
-    window.addEventListener("offline", () => {
-      renderFromLocalStorage();
-    });
-
+    window.addEventListener("offline", () => renderFromLocalStorage());
     window.addEventListener("online", () => {
       if (hasToken(currentOwner)) fetchDriveOnlyAndRender(currentOwner);
     });
@@ -889,7 +984,7 @@
     async function keepAwake() {
       try {
         if ("wakeLock" in navigator && document.visibilityState === "visible") {
-          await navigator.wakeLock.request("screen");
+          wakeLockSentinel = await navigator.wakeLock.request("screen");
         }
       } catch {}
     }
@@ -898,6 +993,13 @@
       if (document.visibilityState === "visible") keepAwake();
     });
 
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      });
+    }
+
+    lockScreenOrientationPortrait();
     keepAwake();
     selectOwner(currentOwner);
   </script>
