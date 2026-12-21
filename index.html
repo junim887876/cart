@@ -7,9 +7,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Cartão Saúde" />
   <meta name="theme-color" content="#0a081d" />
-  <title>Cartão Saúde</title>
+  <title>Cart</title>
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 
   <style>
@@ -250,8 +249,6 @@
       gap: 12px;
     }
     .sheet h3 { margin: 0 0 4px; font-size: 18px; }
-    .sheet input[type="email"],
-    .sheet input[type="password"],
     .sheet input[type="file"] {
       width: 100%;
       padding: 12px;
@@ -299,22 +296,16 @@
     <div class="sheet">
       <h3>Gerenciar Cartão (<span id="modalOwnerLabel">Junior</span>)</h3>
 
-      <div id="authSection">
-        <div class="label-small">Login Supabase (só necessário para subir/baixar do Drive)</div>
-        <input type="email" id="emailInput" placeholder="Seu e-mail" style="margin-top:6px" autocomplete="username" />
-        <input type="password" id="passwordInput" placeholder="Sua senha" style="margin-top:8px" autocomplete="current-password" />
-        <button class="btn primary" style="width:100%;margin-top:10px" onclick="signInSupabase()">Entrar no Supabase</button>
-      </div>
-
-      <div id="uploadSection" style="display:none; flex-direction:column; gap:10px;">
-        <button class="btn" onclick="connectGoogleDrive()">🔗 Autorizar Google Drive (<span id="driveOwnerLabel">Junior</span>)</button>
+      <div id="uploadSection" style="display:flex; flex-direction:column; gap:10px;">
+        <button class="btn primary" onclick="connectGoogleDrive()">🔐 Entrar com Google Drive (<span id="driveOwnerLabel">Junior</span>)</button>
+        <div class="label-small" id="driveAuthStatus">Drive: desconectado (uso offline liberado)</div>
         <div class="label-small">1. Foto da Frente (alta qualidade)</div>
         <input type="file" id="frontFile" accept="image/*" />
         <div class="label-small">2. Foto do Verso (alta qualidade)</div>
         <input type="file" id="backFile" accept="image/*" />
-        <button class="btn primary" onclick="saveAndUploadCard()">💾 Salvar Local + Enviar pro Drive/Supabase</button>
-        <button class="btn" onclick="syncFromCloud()">⬇️ Baixar do Drive/Supabase</button>
-        <button class="btn" onclick="signOutSupabase()">Sair da conta Supabase</button>
+        <button class="btn" onclick="saveAndUploadCard()">💾 Salvar Local + Enviar pro Drive</button>
+        <button class="btn" onclick="syncFromDrive()">⬇️ Buscar Cartões no Drive</button>
+        <button class="btn" onclick="disconnectGoogleDrive()">Desconectar Google Drive</button>
       </div>
 
       <button class="btn" onclick="closeModal()">Fechar</button>
@@ -322,16 +313,12 @@
   </div>
 
   <script>
-    const SUPABASE_URL = "https://vwpsaxxavtwpafiieefu.supabase.co";
-    const SUPABASE_ANON_KEY = "sb_publishable_QK45AKOFo6frgU55iYD-Zw_vUL8Dkz4";
-
     const GOOGLE_CLIENT_IDS = {
       junior: "391142647284-cvks7pfqkm697q9fgt4ja1imbrue3p16.apps.googleusercontent.com",
       bruna: "391142647284-0nv8ptd18qk3tn80dafb0u58pm3i7hc1.apps.googleusercontent.com"
     };
     const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
 
-    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
     const driveTokens = { junior: null, bruna: null };
     const tokenClients = { junior: null, bruna: null };
 
@@ -376,12 +363,32 @@
       });
     }
 
+    function getMeta(owner) {
+      try {
+        return JSON.parse(localStorage.getItem(`card_meta_${owner}`) || "{}");
+      } catch {
+        return {};
+      }
+    }
+
+    function setMeta(owner, patch) {
+      const current = getMeta(owner);
+      localStorage.setItem(`card_meta_${owner}`, JSON.stringify({ ...current, ...patch }));
+    }
+
     function setStatus(msg) {
       document.getElementById("statusText").textContent = msg;
     }
 
     function ownerLabel(owner) {
       return owner === "bruna" ? "Bruna" : "Junior";
+    }
+
+    function updateDriveAuthUI() {
+      const connected = !!driveTokens[currentOwner];
+      document.getElementById("driveAuthStatus").textContent = connected
+        ? `Drive (${ownerLabel(currentOwner)}): conectado`
+        : `Drive (${ownerLabel(currentOwner)}): desconectado (uso offline liberado)`;
     }
 
     async function selectOwner(owner) {
@@ -394,6 +401,7 @@
       document.getElementById("driveOwnerLabel").textContent = ownerLabel(currentOwner);
       document.getElementById("cardScene").classList.remove("is-flipped");
 
+      updateDriveAuthUI();
       await renderCardFromLocal(currentOwner);
     }
 
@@ -432,37 +440,12 @@
     }
 
     function openModal() {
+      updateDriveAuthUI();
       document.getElementById("modal").classList.add("open");
-      checkSession();
     }
 
     function closeModal() {
       document.getElementById("modal").classList.remove("open");
-    }
-
-    async function checkSession() {
-      const { data } = await sb.auth.getSession();
-      const logged = !!data.session;
-      document.getElementById("authSection").style.display = logged ? "none" : "block";
-      document.getElementById("uploadSection").style.display = logged ? "flex" : "none";
-    }
-
-    async function signInSupabase() {
-      const email = document.getElementById("emailInput").value.trim();
-      const password = document.getElementById("passwordInput").value;
-      const { error } = await sb.auth.signInWithPassword({ email, password });
-      if (error) return setStatus("Erro login: " + error.message);
-      document.getElementById("passwordInput").value = "";
-      setStatus("Supabase conectado!");
-      checkSession();
-    }
-
-    async function signOutSupabase() {
-      await sb.auth.signOut();
-      driveTokens.junior = null;
-      driveTokens.bruna = null;
-      setStatus("Sessão encerrada.");
-      checkSession();
     }
 
     function connectGoogleDrive() {
@@ -477,11 +460,22 @@
           callback: (resp) => {
             if (resp.error) return setStatus(`Erro Drive (${ownerLabel(owner)}): ` + resp.error);
             driveTokens[owner] = resp.access_token;
-            setStatus(`Google Drive autorizado para ${ownerLabel(owner)}!`);
+            updateDriveAuthUI();
+            setStatus(`Google Drive conectado para ${ownerLabel(owner)}!`);
           }
         });
       }
-      tokenClients[owner].requestAccessToken();
+      tokenClients[owner].requestAccessToken({ prompt: "consent" });
+    }
+
+    function disconnectGoogleDrive() {
+      const token = driveTokens[currentOwner];
+      if (token && window.google && google.accounts && google.accounts.oauth2) {
+        google.accounts.oauth2.revoke(token, () => {});
+      }
+      driveTokens[currentOwner] = null;
+      updateDriveAuthUI();
+      setStatus(`Google Drive desconectado (${ownerLabel(currentOwner)}).`);
     }
 
     function fileToDataURL(blob) {
@@ -493,20 +487,35 @@
       });
     }
 
-    async function uploadToDrive(file, fileName, token) {
+    async function uploadToDrive(file, fileName, token, existingFileId) {
       const metadata = { name: fileName, mimeType: file.type };
       const form = new FormData();
       form.append("metadata", new Blob([JSON.stringify(metadata)], { type: "application/json" }));
       form.append("file", file);
 
-      const res = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id", {
-        method: "POST",
+      const endpoint = existingFileId
+        ? `https://www.googleapis.com/upload/drive/v3/files/${existingFileId}?uploadType=multipart&fields=id`
+        : "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id";
+      const method = existingFileId ? "PATCH" : "POST";
+
+      const res = await fetch(endpoint, {
+        method,
         headers: { Authorization: `Bearer ${token}` },
         body: form
       });
       if (!res.ok) throw new Error("Falha no upload para o Google Drive");
       const json = await res.json();
       return json.id;
+    }
+
+    async function findDriveFileByName(fileName, token) {
+      const q = encodeURIComponent(`name = '${fileName}' and trashed = false`);
+      const res = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,modifiedTime)&orderBy=modifiedTime%20desc&pageSize=1`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (!res.ok) throw new Error("Falha ao consultar arquivos no Drive");
+      const json = await res.json();
+      return (json.files && json.files[0]) || null;
     }
 
     async function downloadFromDrive(fileId, token) {
@@ -524,65 +533,81 @@
       if (!frontFile && !backFile) return setStatus("Selecione pelo menos uma foto.");
 
       const token = driveTokens[currentOwner];
+      const meta = getMeta(currentOwner);
 
       try {
         setStatus("Salvando em qualidade extrema...");
-        let frontId = null;
-        let backId = null;
+        let frontId = meta.frontFileId || null;
+        let backId = meta.backFileId || null;
 
         if (frontFile) {
           const dataUrl = await fileToDataURL(frontFile);
           await idbSet(`${currentOwner}_front`, dataUrl);
-          if (token) frontId = await uploadToDrive(frontFile, `cartao_${currentOwner}_frente_${Date.now()}`, token);
+          if (token) {
+            frontId = await uploadToDrive(frontFile, `cartao_${currentOwner}_frente.jpg`, token, frontId);
+          }
         }
         if (backFile) {
           const dataUrl = await fileToDataURL(backFile);
           await idbSet(`${currentOwner}_back`, dataUrl);
-          if (token) backId = await uploadToDrive(backFile, `cartao_${currentOwner}_verso_${Date.now()}`, token);
+          if (token) {
+            backId = await uploadToDrive(backFile, `cartao_${currentOwner}_verso.jpg`, token, backId);
+          }
         }
 
-        if (frontId || backId) {
-          const payload = { updated_at: new Date().toISOString() };
-          if (frontId) payload.front_drive_file_id = frontId;
-          if (backId) payload.back_drive_file_id = backId;
-          const { error } = await sb.from("health_cards").update(payload).eq("owner_key", currentOwner);
-          if (error) throw error;
-        }
+        setMeta(currentOwner, {
+          frontFileId: frontId,
+          backFileId: backId,
+          updatedAt: new Date().toISOString()
+        });
 
         document.getElementById("frontFile").value = "";
         document.getElementById("backFile").value = "";
         await renderCardFromLocal(currentOwner);
-        setStatus("Salvo offline" + (token ? " e sincronizado na nuvem!" : " (autorize o Drive para backup)."));
+        setStatus("Salvo offline" + (token ? " e enviado ao Google Drive!" : " (conecte o Drive para backup)."));
         closeModal();
       } catch (err) {
         setStatus("Erro: " + err.message);
       }
     }
 
-    async function syncFromCloud() {
+    async function syncFromDrive() {
       const token = driveTokens[currentOwner];
-      if (!token) return setStatus(`Autorize o Google Drive de ${ownerLabel(currentOwner)} primeiro.`);
+      if (!token) return setStatus(`Conecte o Google Drive de ${ownerLabel(currentOwner)} primeiro.`);
 
       try {
-        setStatus("Baixando do Supabase + Drive...");
-        const { data, error } = await sb
-          .from("health_cards")
-          .select("*")
-          .eq("owner_key", currentOwner)
-          .single();
-        if (error) throw error;
+        setStatus("Buscando cartões no Google Drive...");
+        const meta = getMeta(currentOwner);
 
-        if (data.front_drive_file_id) {
-          const frontUrl = await downloadFromDrive(data.front_drive_file_id, token);
+        const frontFile = meta.frontFileId
+          ? { id: meta.frontFileId }
+          : await findDriveFileByName(`cartao_${currentOwner}_frente.jpg`, token);
+
+        const backFile = meta.backFileId
+          ? { id: meta.backFileId }
+          : await findDriveFileByName(`cartao_${currentOwner}_verso.jpg`, token);
+
+        if (!frontFile && !backFile) {
+          return setStatus("Nenhum arquivo do cartão encontrado nesse Google Drive.");
+        }
+
+        if (frontFile) {
+          const frontUrl = await downloadFromDrive(frontFile.id, token);
           await idbSet(`${currentOwner}_front`, frontUrl);
         }
-        if (data.back_drive_file_id) {
-          const backUrl = await downloadFromDrive(data.back_drive_file_id, token);
+        if (backFile) {
+          const backUrl = await downloadFromDrive(backFile.id, token);
           await idbSet(`${currentOwner}_back`, backUrl);
         }
 
+        setMeta(currentOwner, {
+          frontFileId: frontFile ? frontFile.id : meta.frontFileId || null,
+          backFileId: backFile ? backFile.id : meta.backFileId || null,
+          updatedAt: new Date().toISOString()
+        });
+
         await renderCardFromLocal(currentOwner);
-        setStatus("Sincronizado em máxima qualidade!");
+        setStatus("Sincronizado do Google Drive em máxima qualidade!");
         closeModal();
       } catch (err) {
         setStatus("Erro sync: " + err.message);
